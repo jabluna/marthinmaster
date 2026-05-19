@@ -1,0 +1,2941 @@
+
+
+
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Panel - Clientes</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <script>
+        (function () {
+            emailjs.init("ZnTClNQDNH6BiD1K1");
+        })();
+    </script>
+
+    <style>
+        body { background-color: #f8f9fa; }
+        .document-item { border: 1px solid #dee2e6; border-radius: 0.5rem; padding: 1rem; margin-bottom: 1rem; }
+        .document-actions .btn { font-size: 0.8rem; }
+        .document-title { font-weight: bold; }
+        .upload-indicator { color: rgb(7, 207, 7); display: none; }
+        #billing-table th, #billing-table td { vertical-align: middle; font-size: 0.9rem; }
+        .nav-tabs .nav-link { font-weight: 500; cursor: pointer; }
+        .tab-content { padding-top: 1.5rem; }
+
+        /* Estilos para iconos de ayuda */
+        .help-icon { color: #6c757d; cursor: help; margin-left: 5px; font-size: 1rem; transition: color 0.3s; }
+        .help-icon:hover { color: #0d6efd; }
+
+        /* ANIMACIONES Y COLORES DE ESTADOS (MÁQUINA DE ESTADOS) */
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+        }
+        @keyframes pulse-blue {
+            0% { box-shadow: 0 0 0 0 rgba(13, 110, 253, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(13, 110, 253, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(13, 110, 253, 0); }
+        }
+        @keyframes pulse-purple {
+            0% { box-shadow: 0 0 0 0 rgba(111, 66, 193, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(111, 66, 193, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(111, 66, 193, 0); }
+        }
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(25, 135, 84, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(25, 135, 84, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(25, 135, 84, 0); }
+        }
+        @keyframes pulse-yellow {
+            0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 193, 7, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+        }
+
+        .select-status-active { background-color: #198754; color: white; border-color: #198754; }
+        .select-status-inactive { background-color: #6c757d; color: white; border-color: #6c757d; }
+        .select-status-suspended { background-color: #dc3545; color: white; border-color: #dc3545; }
+
+        /* Clases reactivas para Select de Facturación y Badges */
+        .select-estado-creada { background-color: #0d6efd !important; color: white !important; animation: pulse-blue 2s infinite; border: none; font-weight: bold; }
+        .select-estado-radicada { background-color: #6f42c1 !important; color: white !important; animation: pulse-purple 2s infinite; border: none; font-weight: bold; }
+        .select-estado-mora { background-color: #dc3545 !important; color: white !important; animation: pulse-red 2s infinite; border: none; font-weight: bold; }
+        .select-estado-pagado { background-color: #198754 !important; color: white !important; animation: pulse-green 2s infinite; border: none; font-weight: bold; }
+        .select-estado-anticipado { background-color: #fd7e14 !important; color: white !important; animation: pulse-yellow 2s infinite; border: none; font-weight: bold; }
+        .select-estado-parcial { background-color: #ffc107 !important; color: black !important; animation: pulse-yellow 2s infinite; border: none; font-weight: bold; }
+        .select-estado-anulado { background-color: #6c757d !important; color: white !important; border: none; font-weight: bold; }
+        .select-estado-default { background-color: #ffffff !important; color: #212529 !important; }
+
+        .tooltip-inner { max-width: 300px; text-align: left; }
+
+        .fila-bloqueada-futura { background: #f8f9fa; opacity: 0.95; }
+        .badge-anticipo-mini { font-size: 0.72rem; }
+        .factura-pendiente-crear {
+            background: #fff3cd !important;
+            border-color: #ffc107 !important;
+            font-weight: bold;
+            animation: pulse-yellow 1.8s infinite;
+        }
+
+        .fecha-faltante-intermitente {
+            background: #fff3cd !important;
+            border-color: #ffc107 !important;
+            font-weight: bold;
+            animation: pulse-yellow 1.8s infinite;
+        }
+
+        #modalVerReciboAnticipo .modal-body {
+            background: #ffffff;
+            overflow: visible;
+        }
+
+        #modalVerReciboAnticipo .modal-content {
+            overflow: visible;
+        }
+
+        #reciboAnticipoPrintable {
+            position: relative;
+            z-index: 1;
+            overflow: visible;
+            box-shadow: none;
+        }
+
+        .recibo-meses-table td,
+        .recibo-meses-table th {
+            vertical-align: middle;
+        }
+
+
+        @media print {
+    body.printing-recibo-anticipo * {
+        visibility: hidden !important;
+    }
+
+    body.printing-recibo-anticipo #modalVerReciboAnticipo,
+    body.printing-recibo-anticipo #modalVerReciboAnticipo * {
+        visibility: visible !important;
+    }
+
+    body.printing-recibo-anticipo #modalVerReciboAnticipo {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        overflow: visible !important;
+        z-index: 999999 !important;
+    }
+
+    body.printing-recibo-anticipo #modalVerReciboAnticipo .modal-dialog {
+        max-width: 100% !important;
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+    }
+
+    body.printing-recibo-anticipo #modalVerReciboAnticipo .modal-content {
+        border: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        min-height: auto !important;
+    }
+
+    body.printing-recibo-anticipo #modalVerReciboAnticipo .modal-header,
+    body.printing-recibo-anticipo #modalVerReciboAnticipo .modal-footer,
+    body.printing-recibo-anticipo #modalVerReciboAnticipo .btn,
+    body.printing-recibo-anticipo #modalVerReciboAnticipo .btn-close {
+        display: none !important;
+    }
+
+    body.printing-recibo-anticipo #modalVerReciboAnticipo .modal-body {
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    body.printing-recibo-anticipo #reciboAnticipoPrintable,
+    body.printing-recibo-anticipo #reciboAnticipoPrintable * {
+        visibility: visible !important;
+    }
+
+    body.printing-recibo-anticipo #reciboAnticipoPrintable {
+        position: relative !important;
+        left: auto !important;
+        top: auto !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 20px !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        page-break-inside: avoid !important;
+    }
+}
+    </style>
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-dark bg-dark shadow-sm">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">Sistema Máster Marthin</span>
+            <div>
+                <a href="panel.html" id="btnUsuariosStaff" class="btn btn-outline-warning btn-sm me-2">Usuarios Staff</a>
+                <button id="btn-logout" class="btn btn-outline-light btn-sm">Cerrar Sesión</button>
+            </div>
+        </div>
+    </nav>
+
+   <div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="d-flex align-items-center">
+            <h2>Gestión de Clientes</h2>
+            <i class="bi bi-question-circle-fill help-icon ms-2" data-bs-toggle="tooltip" title="Aquí puedes crear, editar y gestionar todas las IPS o empresas contratantes."></i>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-dark fw-bold" id="btnGestionKeys" onclick="window.abrirModalKeys()">
+                <i class="bi bi-key-fill"></i> Gestionar Keys
+            </button>
+            <i class="bi bi-question-circle-fill help-icon align-self-center me-2" data-bs-toggle="tooltip" title="Administra las credenciales de Firebase para conectar proyectos externos."></i>
+            <button class="btn btn-primary btn-lg fw-bold" id="btnNuevoCliente">
+                + Registrar Nuevo Cliente
+            </button>
+        </div>
+    </div>
+
+    <!-- SALUDO USUARIO -->
+    <div class="alert alert-primary shadow-sm border-0 rounded-4 mb-4 d-flex align-items-center" id="saludoUsuarioBox">
+        <i class="bi bi-person-circle fs-2 me-3"></i>
+        <div>
+            <div class="small text-uppercase fw-bold opacity-75">Bienvenido</div>
+            <div class="fs-4 fw-bold" id="saludoUsuarioTexto">Hola</div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+                <table id="tablaClientesData" class="table table-hover align-middle w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Razón Social</th>
+                            <th>NIT</th>
+                            <th>Ciudad</th>
+                            <th>Estado <i class="bi bi-question-circle-fill help-icon" style="font-size: 0.8rem;" data-bs-toggle="tooltip" title="Indica si el cliente puede acceder al sistema y su estado de cartera actual."></i></th>
+                            <th>Membresía</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-clientes-body">
+                        <tr><td colspan="6" class="text-center text-muted py-3">Cargando clientes...</td></tr>
+                    </tbody>
+                </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalNuevoCliente" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content bg-light">
+                <div class="modal-header bg-warning text-dark d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0" id="tituloModal">Formulario de Contratación</h4>
+                    <button type="button" class="btn-close" aria-label="Close" onclick="window.intentarCerrarModalCliente()"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="alert alert-secondary p-3 mb-4 shadow-sm">
+                        <div class="row align-items-center text-center">
+                            <div class="col-md-4 border-end position-relative">
+                                <h5>Facturas en Mora
+                                    <i class="bi bi-question-circle-fill help-icon" data-bs-toggle="tooltip" title="Cantidad de facturas con saldo pendiente o que han superado el límite de días desde su radicación."></i>
+                                </h5>
+                                <h2 class="fw-bold text-danger" id="panelFacturasMoraCount">0</h2>
+                            </div>
+                            <div class="col-md-4 border-end position-relative">
+                                <h5>Cumplimiento Documental
+                                    <i class="bi bi-question-circle-fill help-icon" data-bs-toggle="tooltip" title="Porcentaje de documentos obligatorios cargados y aprobados."></i>
+                                </h5>
+                                <h2 class="fw-bold text-success" id="panelDocPercentage">0%</h2>
+                            </div>
+                            <div class="col-md-4 position-relative">
+                                <label class="mb-1 text-muted small fw-bold">
+                                    Estado del Servicio
+                                    <i class="bi bi-question-circle-fill help-icon" data-bs-toggle="tooltip" title="Control maestro: 'Inactivo' o 'Suspendido' bloquean el acceso del cliente al sistema."></i>
+                                </label>
+                                <select class="form-select form-select-lg fw-bold text-center select-status-active" id="globalStatus" onchange="window.confirmarCambioEstado(this)">
+                                    <option value="Activo" style="background:white; color:black;">Activo</option>
+                                    <option value="Inactivo" style="background:white; color:black;">Inactivo</option>
+                                    <option value="Suspendido" style="background:white; color:black;">Suspendido</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end mb-3">
+                        <button type="button" class="btn btn-success btn-lg fw-bold shadow-sm px-4" id="btn-guardar-cliente-top">
+                            <i class="bi bi-save"></i> Guardar Cliente
+                        </button>
+                    </div>
+
+                    <ul class="nav nav-tabs" id="mainTab" role="tablist">
+                        <li class="nav-item" role="presentation"><button class="nav-link active" id="datos-tab" data-bs-toggle="tab" data-bs-target="#datos-pane" type="button" role="tab">Datos Principales</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link" id="documentos-tab" data-bs-toggle="tab" data-bs-target="#documentos-pane" type="button" role="tab">Documentos</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link" id="facturacion-tab" data-bs-toggle="tab" data-bs-target="#facturacion-pane" type="button" role="tab">Facturación</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link" id="alertas-tab" data-bs-toggle="tab" data-bs-target="#alertas-pane" type="button" role="tab">Alertas de Cartera</button></li>
+                    </ul>
+
+                    <div class="tab-content bg-white p-4 border border-top-0 rounded-bottom shadow-sm" id="mainTabContent">
+
+                        <div class="tab-pane fade show active" id="datos-pane" role="tabpanel">
+                            <form id="membershipForm">
+                                <div class="row mb-3">
+                                    <div class="col-md-4"><label class="form-label">Fecha</label><input type="date" class="form-control" id="fecha" required></div>
+                                    <div class="col-md-5">
+                                        <label class="form-label">Asesor <i class="bi bi-question-circle-fill help-icon" data-bs-toggle="tooltip" title="Persona del staff encargada de la cuenta."></i></label>
+                                        <div class="input-group">
+                                            <select class="form-select" id="asesor"></select>
+                                            <span class="input-group-text bg-primary text-white" id="btnAddAsesor" style="cursor: pointer;" onclick="new bootstrap.Modal('#advisorModal').show()" title="Añadir Asesor"><i class="bi bi-plus-circle"></i></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-4"><label class="form-label">Fecha Documento</label><input type="date" class="form-control" id="fechaDocumento" required></div>
+                                    <div class="col-md-4"><label class="form-label">Fecha Inicio Contrato</label><input type="date" class="form-control" id="fechaInicioContrato" required></div>
+                                    <div class="col-md-4"><label class="form-label">Fecha Vencimiento Contrato</label><input type="date" class="form-control" id="fechaVencimientoContrato" required></div>
+                                </div>
+                                <hr>
+                                <div class="row mb-3">
+                                    <div class="col-md-3"><label class="form-label">Número de Contrato</label><input type="text" class="form-control" id="numeroContrato"></div>
+                                    <div class="col-md-3"><label class="form-label">Tipo Membresía</label><select class="form-select" id="tipoMembresia" required><option value="BASICA">Básica</option><option value="PREMIUN">Premium</option></select></div>
+                                    <div class="col-md-3"><label class="form-label">Fecha Instalación</label><input type="date" class="form-control" id="fechaInstalacion"></div>
+                                    <div class="col-md-3"><label class="form-label">Código Habilitación</label><input type="text" class="form-control" id="codigoHabilitacion"></div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-4"><label class="form-label fw-bold text-danger">NIT *</label><input type="number" class="form-control" id="nit" required placeholder="Sin guiones"></div>
+                                    <div class="col-md-4"><label class="form-label fw-bold text-danger">Razón Social *</label><input type="text" class="form-control" id="razonSocial" required></div>
+                                    <div class="col-md-2"><label class="form-label">N° Vehículos</label><input type="number" class="form-control" id="numeroVehiculos"></div>
+                                    <div class="col-md-2"><label class="form-label">Sigla</label><input type="text" class="form-control" id="sigla"></div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-4"><label class="form-label">Representante Legal</label><input type="text" class="form-control" id="representante"></div>
+                                    <div class="col-md-4"><label class="form-label">Dirección</label><input type="text" class="form-control" id="direccion"></div>
+                                    <div class="col-md-2"><label class="form-label fw-bold text-danger">Ciudad *</label><input type="text" class="form-control" id="ciudad" required></div>
+                                    <div class="col-md-2"><label class="form-label">Departamento</label><input type="text" class="form-control" id="departamento"></div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-4"><label class="form-label fw-bold text-danger">Correo Electrónico * <i class="bi bi-question-circle-fill help-icon" data-bs-toggle="tooltip" title="Correo principal del cliente. Se usará para login en futuras versiones."></i></label><input type="email" class="form-control" id="correoElectronico" required></div>
+                                    <div class="col-md-4"><label class="form-label fw-bold text-danger">Teléfono 1 *</label><input type="tel" class="form-control" id="telefono1" required></div>
+                                    <div class="col-md-4"><label class="form-label">Teléfono 2</label><input type="tel" class="form-control" id="telefono2"></div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-4"><label class="form-label">Correo Facturación <i class="bi bi-question-circle-fill help-icon" data-bs-toggle="tooltip" title="A este correo llegarán las alertas automáticas de mora."></i></label><input type="email" class="form-control" id="correoFacturacion"></div>
+                                    <div class="col-md-4"><label class="form-label">Teléfono Tesorería</label><input type="tel" class="form-control" id="telefonoTesoreria"></div>
+                                    <div class="col-md-4"><label class="form-label">Encargado Pagos</label><input type="text" class="form-control" id="nombreEncargadoPagos"></div>
+                                </div>
+                                <div class="row mb-4">
+                                    <div class="col-md-3"><label class="form-label">Valor Contratado</label><input type="number" step="0.01" class="form-control" id="valorContratado"></div>
+                                    <div class="col-md-3"><label class="form-label">Descuentos</label><input type="number" step="0.01" class="form-control" id="descuentos"></div>
+                                    <div class="col-md-3"><label class="form-label">Descuento por Meses</label><input type="number" min="0" step="1" class="form-control" id="descuentoMeses" placeholder="Ej: 3"></div>
+                                    <div class="col-md-3"><label class="form-label">Usuarios Sistema</label><input type="number" class="form-control" id="usuariosSistema"></div>
+                                </div>
+
+                                <div class="p-3 bg-light border rounded mb-4 shadow-sm">
+                                    <h5 class="mb-3 text-primary">
+                                        <i class="bi bi-tools"></i> Soporte Técnico y Personalización
+                                        <i class="bi bi-question-circle-fill help-icon" data-bs-toggle="tooltip" title="Active esta opción si el cliente requiere desarrollos a medida."></i>
+                                    </h5>
+                                    <div class="row align-items-center mb-3">
+                                        <div class="col-md-3">
+                                            <label class="form-label fw-bold">¿Requiere Personalización?</label>
+                                            <select class="form-select" id="reqPersonalizacion" onchange="window.togglePersonalizacion()">
+                                                <option value="NO">NO</option>
+                                                <option value="SI">SI</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div id="personalizacionFields" style="display: none;">
+                                        <div class="row mb-2">
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-bold">Cargar Cotización (PDF/Imagen)</label>
+                                                <div class="input-group">
+                                                    <input type="file" class="form-control" id="uploadCotizacion" accept=".pdf,image/*">
+                                                    <button type="button" class="btn btn-outline-secondary" onclick="window.uploadCotizacionFile()">Cargar Archivo</button>
+                                                    <a href="#" id="viewCotizacion" class="btn btn-outline-info disabled" target="_blank">Ver Cotización</a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <label class="form-label">Descripción de Personalización</label>
+                                                <textarea class="form-control" id="detallePersonalizacion" rows="3" placeholder="Describa los requerimientos..."></textarea>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Estado de Cotización</label>
+                                                <select class="form-select" id="estadoCotizacion">
+                                                    <option value="Cotizando">Cotizando</option>
+                                                    <option value="Aprobado">Aprobado</option>
+                                                    <option value="Rechazado">Rechazado</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Fecha Entrega Estimada</label>
+                                                <input type="date" class="form-control" id="fechaEntregaPers">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="p-3 bg-dark text-white rounded shadow-sm">
+                                    <h5 class="mb-3">
+                                        <i class="bi bi-link-45deg"></i> Conexión Cliente (Firebase)
+                                        <i class="bi bi-question-circle-fill help-icon text-white-50" data-bs-toggle="tooltip" title="Estas credenciales permiten que el panel Master se comunique con la App del cliente."></i>
+                                    </h5>
+                                    <div class="row mb-2">
+                                        <div class="col-md-12">
+                                            <label class="text-white-50">Seleccionar de Lista (Opcional)</label>
+                                            <select class="form-select form-select-sm bg-secondary text-white border-0" id="selectKeyGlobal" onchange="window.aplicarKeySeleccionada()">
+                                                <option value="">-- Seleccionar Key Disponible --</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6"><label class="text-warning">Project ID *</label><input type="text" class="form-control" id="c_projectId" required></div>
+                                        <div class="col-md-6"><label class="text-warning">API Key *</label><input type="text" class="form-control" id="c_apiKey" required></div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="tab-pane fade" id="documentos-pane" role="tabpanel">
+                            <div class="alert alert-info py-2 mb-3">
+                                <i class="bi bi-info-circle-fill me-2"></i> Suba los documentos legales requeridos. Marque como "Aprobado" para sumar al porcentaje de cumplimiento.
+                            </div>
+                            <div class="progress mb-4" style="height: 25px;">
+                                <div id="docProgressBar" class="progress-bar bg-success" style="width: 0%;">0% Cumplimiento</div>
+                            </div>
+                            <div class="row" id="document-list"></div>
+                        </div>
+
+                        <div class="tab-pane fade" id="facturacion-pane" role="tabpanel">
+                            <div class="card mb-4 border-info shadow-sm" id="cardFacturacionPers" style="display: none;">
+                                <div class="card-header bg-info text-white fw-bold d-flex justify-content-between">
+                                    <span>Facturación de Personalización</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-3">
+                                            <label>Valor Personalización</label>
+                                            <input type="number" class="form-control" id="factPersValor" placeholder="0.00">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label>Fecha Facturación</label>
+                                            <input type="date" class="form-control" id="factPersFecha">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label>Estado Pago</label>
+                                            <select class="form-select" id="factPersEstado">
+                                                <option value="Pendiente">Pendiente</option>
+                                                <option value="Pagado">Pagado</option>
+                                                <option value="Anulado">Anulado</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3 d-flex align-items-end">
+                                           <small class="text-muted">Este cobro es independiente a la mensualidad.</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between mb-3 align-items-center bg-light p-2 rounded border">
+                                <div class="d-flex align-items-center gap-2">
+                                    <label class="col-form-label fw-bold mb-0">Días para Mora:</label>
+                                    <input type="number" class="form-control border-dark" id="diasMora" value="30" style="width: 80px;" onchange="window.recalcularTodasLasMoras()">
+                                    <i class="bi bi-info-circle-fill text-muted" data-bs-toggle="tooltip" title="Días posteriores a la fecha de radicación en los que la factura pasa automáticamente a estado Mora."></i>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <label class="col-form-label fw-bold mb-0">Año Fiscal:</label>
+                                    <select class="form-select border-dark" id="billingYearSelect" style="width: 100px;"></select>
+                                </div>
+                            </div>
+
+                            <span class="text-muted fst-italic mb-2 d-block"><i class="bi bi-info-circle"></i> Solo el mes actual permite digitar factura, fechas, valor y gestionar pagos. Los demás meses quedan bloqueados, pero sí permiten registrar pago anticipado.</span>
+
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-hover" id="billing-table">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Mes</th>
+                                            <th>N° Factura</th>
+                                            <th>Fecha Factura</th>
+                                            <th>Fecha Radicación</th>
+                                            <th>Valor Factura</th>
+                                            <th>Pagos y Abonos</th>
+                                            <th>Estado</th>
+                                            <th>Fecha Último Pago</th>
+                                            <th>Medio</th>
+                                            <th>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="billing-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="alertas-pane" role="tabpanel">
+                            <div class="row align-items-end mb-3">
+                                <div class="col-md-6">
+                                    <p class="form-label mb-1">Facturas con Atención Requerida:</p>
+                                    <h3 class="text-danger fw-bold" id="facturasMoraCount">0</h3>
+                                </div>
+                                <div class="col-md-6 text-end">
+                                     <button class="btn btn-danger" id="enviarAlertaEmailBtn" disabled>
+                                         <i class="bi bi-envelope-at-fill"></i> Enviar Alerta por Correo
+                                      </button>
+                                </div>
+                            </div>
+                            <hr>
+                            <h6 class="mb-1">Gestión y Seguimiento de Cartera (Mora y Pagos Parciales):</h6>
+                            <p class="text-muted small mb-3">El correo de alerta incluirá facturas en mora o pago parcial, fecha de factura, fecha de radicación, valor y días vencidos.</p>
+                            <ul class="list-group" id="overdue-invoices-list">
+                                <li class="list-group-item text-muted border-0">No se encontraron facturas pendientes.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="window.intentarCerrarModalCliente()">Cancelar / Cerrar</button>
+                    <button type="button" class="btn btn-success btn-lg fw-bold px-5" id="btn-guardar-cliente">Guardar Cliente</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modals-container">
+
+        <div class="modal fade" id="modalEnviarMail" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-info text-white">
+                        <h5 class="modal-title"><i class="bi bi-envelope-paper"></i> Enviar Acceso al Cliente</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-light border border-info mb-3">
+                            Genere y envíe la URL de acceso directo al sistema para este cliente por medio de EmailJS.
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-muted small fw-bold">Razón Social</label>
+                            <input type="text" class="form-control" id="emNombre" readonly>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-muted small fw-bold">Correo Destino</label>
+                            <input type="email" class="form-control" id="emCorreo" readonly>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-dark">Ruta o carpeta del proyecto *</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-muted" style="font-size: 0.9em;">www.multiasistir.com/clientes/</span>
+                                <input type="text" class="form-control" id="emCarpeta" placeholder="ej: miempresa o https://midominio.com/proyecto" oninput="window.actualizarUrlPreview()">
+                            </div>
+                            <div class="mt-2 p-2 bg-light rounded text-center border">
+                                <small class="text-muted">Enlace final a enviar por correo:</small><br>
+                                <span class="text-success fw-bold" id="emUrlPreview">www.multiasistir.com/clientes/</span>
+                            </div>
+                        </div>
+                        <input type="hidden" id="emNit">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="button" class="btn btn-primary fw-bold" id="btnEnviarMailCliente" onclick="window.enviarCorreoAccesoCliente()"><i class="bi bi-send-fill"></i> Enviar Correo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="pagosModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+            <div class="modal-dialog modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title">Gestión de Factura y Pagos - Mes: <span id="pagosMes"></span></h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row mb-3 bg-light p-3 rounded border align-items-center">
+                            <div class="col-md-3">
+                                <label class="fw-bold text-secondary">Fecha Factura</label>
+                                <input type="date" class="form-control bg-white" id="pagoFechaFactura">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="fw-bold text-primary">Valor Total Factura ($)</label>
+                                <input type="number" class="form-control fw-bold bg-white" id="pagoValorTotal" placeholder="0" readonly>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="fw-bold text-danger">Intereses Mora ($)</label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="pagoInteresesMora" placeholder="0">
+                                    <button class="btn btn-danger" onclick="window.aplicarInteresMora()">Aplicar</button>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-end d-flex flex-column justify-content-center">
+                                <h5 class="mb-1 text-success">Total Abonado: $<span id="lblTotalAbonado">0</span></h5>
+                                <h4 class="mb-0 text-danger fw-bold">Saldo Pendiente: $<span id="lblSaldo">0</span></h4>
+                            </div>
+                        </div>
+                        <hr>
+                        <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle"></i> Registrar Nuevo Abono</h6>
+                        <div class="row align-items-end mb-4">
+                            <div class="col-md-2">
+                                <label class="form-label small">Fecha Pago</label>
+                                <input type="date" id="pagoFecha" class="form-control">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small">N° Recibo</label>
+                                <input type="text" id="pagoRecibo" class="form-control" placeholder="# Caja">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small">Monto a abonar</label>
+                                <input type="number" id="pagoMonto" class="form-control" placeholder="Ej. 50000">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">Soporte (Opcional)</label>
+                                <input type="file" id="pagoArchivo" class="form-control" accept="image/*,.pdf">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-success w-100 fw-bold" id="btnGuardarAbono" onclick="window.guardarAbono()">Abonar</button>
+                            </div>
+                        </div>
+                        <h6 class="fw-bold"><i class="bi bi-card-checklist"></i> Historial de Pagos</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="table table-striped table-sm text-center align-middle border">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th># Recibo</th>
+                                        <th>Monto Abonado</th>
+                                        <th>Comprobante</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pagos-table-body">
+                                    <tr><td colspan="5" class="text-muted">No hay abonos registrados.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <hr>
+                        <h6 class="fw-bold"><i class="bi bi-chat-left-dots"></i> Seguimientos de Cartera (Solo Lectura)</h6>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-sm text-center align-middle border">
+                                <thead class="table-secondary">
+                                    <tr>
+                                        <th>Tipo</th>
+                                        <th>Fecha</th>
+                                        <th>Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pagos-seguimientos-table-body">
+                                    <tr><td colspan="3" class="text-muted">No hay seguimientos registrados para este mes.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <div class="modal fade" id="modalPagoAnticipado" tabindex="-1" aria-hidden="true" style="z-index: 1061;">
+            <div class="modal-dialog modal-lg modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header bg-warning">
+                        <h5 class="modal-title"><i class="bi bi-calendar2-check"></i> Registrar pago anticipado</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-warning mb-3">
+                            Registre aquí el valor recibido y los meses que quedarán cubiertos de forma anticipada. Esto genera recibo de caja, pero no crea facturas futuras.
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold">Mes origen</label>
+                                <input type="text" class="form-control" id="anticipoMesOrigen" readonly>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold">Fecha recibo</label>
+                                <input type="date" class="form-control" id="anticipoFecha">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold">No. Recibo</label>
+                                <input type="text" class="form-control" id="anticipoRecibo" placeholder="RC-0001">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Valor recibido</label>
+                                <input type="number" class="form-control" id="anticipoValor" placeholder="0">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Observación</label>
+                                <input type="text" class="form-control" id="anticipoObservacion" placeholder="Pago anticipado de mensualidades">
+                            </div>
+                        </div>
+                        <div class="border rounded p-3 bg-light">
+                            <div class="fw-bold mb-2">Meses a cubrir</div>
+                            <div class="row" id="anticipoMesesContainer"></div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="button" class="btn btn-warning fw-bold" id="btnGuardarAnticipo">Guardar anticipo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="modalVerReciboAnticipo" tabindex="-1" aria-hidden="true" style="z-index: 1062;">
+            <div class="modal-dialog modal-lg modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header bg-light">
+                        <h5 class="modal-title">Recibo de caja</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="reciboAnticipoPrintable" class="border rounded p-4 bg-white">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <h4 class="mb-1">Recibo de Caja</h4>
+                                    <div><strong>Número:</strong> <span id="reciboAnticipoNumero"></span></div>
+                                    <div><strong>Fecha:</strong> <span id="reciboAnticipoFecha"></span></div>
+                                </div>
+                            </div>
+                            <hr>
+                            <div class="row mb-3">
+                                <div class="col-md-6"><strong>Cliente:</strong> <span id="reciboAnticipoCliente"></span></div>
+                                <div class="col-md-3"><strong>NIT:</strong> <span id="reciboAnticipoNit"></span></div>
+                                <div class="col-md-3"><strong>Ciudad:</strong> <span id="reciboAnticipoCiudad"></span></div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-bordered align-middle mb-0 recibo-meses-table">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Concepto</th>
+                                            <th>Mes</th>
+                                            <th>Recibo</th>
+                                            <th class="text-end">Valor</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="reciboAnticipoItemsBody"></tbody>
+                                    <tfoot>
+                                        <tr class="table-light">
+                                            <th colspan="3" class="text-end">Total registrado</th>
+                                            <th class="text-end" id="reciboAnticipoValor"></th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="mt-3">
+                                <strong>Observación:</strong>
+                                <div id="reciboAnticipoObservacion">Sin observación</div>
+                            </div>
+                            <div class="mt-3 small text-muted">Este recibo corresponde a un pago anticipado y no reemplaza las facturas mensuales.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" onclick="window.imprimirReciboAnticipoActual()"><i class="bi bi-printer"></i> Imprimir</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="advisorModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header"><h5 class="modal-title">Añadir Asesor</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body"><input type="text" class="form-control" id="newAdvisorName" placeholder="Nombre completo"></div>
+                    <div class="modal-footer"><button type="button" class="btn btn-primary" id="saveAdvisorBtn">Guardar</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="carteraModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Seguimiento Cartera - Factura: <span id="carteraFacturaNum"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row mb-3" id="formularioSeguimiento">
+                            <div class="col-md-4"><input type="text" id="seguimientoTipo" class="form-control" placeholder="Tipo (ej. Llamada)"></div>
+                            <div class="col-md-6"><input type="text" id="seguimientoObs" class="form-control" placeholder="Observaciones"></div>
+                            <div class="col-md-2"><button class="btn btn-success w-100" id="saveSeguimientoBtn">Agregar</button></div>
+                        </div>
+                        <table class="table table-striped">
+                            <thead class="table-dark"><tr><th>Tipo</th><th>Fecha</th><th>Observaciones</th></tr></thead>
+                            <tbody id="cartera-seguimientos-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="modalKeys" tabindex="-1" aria-hidden="true" style="z-index: 1055;">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header bg-dark text-white">
+                        <h5 class="modal-title">Gestión de Keys de Proyectos</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle-fill"></i> Registre aquí los Project IDs y API Keys de Firebase que tenga disponibles. Al crear un cliente, podrá asignarle una de estas keys rápidamente.
+                        </div>
+                        <div class="card mb-3">
+                            <div class="card-body bg-light">
+                                <h6>Agregar Nueva Key</h6>
+                                <div class="row g-2">
+                                    <div class="col-md-5"><input type="text" class="form-control" id="newKeyProjectID" placeholder="Project ID"></div>
+                                    <div class="col-md-5"><input type="text" class="form-control" id="newKeyAPI" placeholder="API Key"></div>
+                                    <div class="col-md-2"><button class="btn btn-primary w-100" onclick="window.agregarMasterKey()">Agregar</button></div>
+                                </div>
+                            </div>
+                        </div>
+                        <table class="table table-bordered table-sm">
+                            <thead class="table-secondary">
+                                <tr>
+                                    <th>Project ID</th>
+                                    <th>API Key</th>
+                                    <th>Estado / Asignado a</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bodyKeysTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+    <script type="module">
+        import { firebaseConfig } from './config.js';
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, getDocs, doc, setDoc, updateDoc, getDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getDatabase, ref as rtdbRef, update as rtdbUpdate, push as rtdbPush, get as rtdbGet } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+        const rtdb = getDatabase(app);
+
+        const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+        const documentTypes = [
+            { id: 'contrato', name: 'CONTRATO' },
+            { id: 'rut', name: 'RUT' },
+            { id: 'camaraComercio', name: 'CAMARA DE COMERCIO' },
+            { id: 'cedulaRepresentante', name: 'CÉDULA REPRESENTANTE' },
+            { id: 'copiaDelRep', name: 'COPIA DEL REPS' },
+            { id: 'copiaResponsabilidad', name: 'COPIA DE RESPONSABILIDAD' }
+        ];
+
+        window.clientesCache = {};
+        window.clienteEnEdicion = null;
+        window.overdueInvoicesCache = [];
+        window.userRole = null;
+        window.masterKeysCache = [];
+        window.statusOriginal = "Activo";
+        window.currentPago = null;
+        window.cambiosSinGuardar = false;
+
+        const EMAILJS_SERVICE_ID = "service_ybahyy2";
+        const EMAILJS_TEMPLATE_ACCESS_ID = "template_acceso_cliente";
+        const EMAILJS_TEMPLATE_CARTERA_ID = "template_alerta_cartera";
+        const CLIENT_BASE_URL = "https://www.multiasistir.com/clientes/";
+        window.userPermisos = {};
+
+        function tienePermiso(clave) {
+            if (window.userRole === "admin") return true;
+            return !!(window.userPermisos && window.userPermisos[clave]);
+        }
+
+        function puedeEditarAlgoCliente() {
+            if (window.userRole === "admin") return true;
+            return [
+                'editarDatosPrincipales',
+                'editarDocumentos',
+                'editarFacturacionFechaFactura',
+                'editarFacturacionFechaRadicacion',
+                'editarFacturacionValor',
+                'editarFacturacionEstado',
+                'editarFacturacionFechaPago',
+                'editarFacturacionMedio',
+                'gestionarPagos'
+            ].some(tienePermiso);
+        }
+
+        function aplicarPermisosNavegacion() {
+            const btnStaff = document.getElementById('btnUsuariosStaff');
+            if (btnStaff) btnStaff.style.display = tienePermiso('verPanelStaff') ? '' : 'none';
+
+            const btnNuevo = document.getElementById('btnNuevoCliente');
+            if (btnNuevo) btnNuevo.style.display = tienePermiso('crearClientes') ? '' : 'none';
+
+            const btnKeys = document.getElementById('btnGestionKeys');
+            if (btnKeys) btnKeys.style.display = tienePermiso('verPanelStaff') ? '' : 'none';
+        }
+
+        function setDisabledForSelectors(selectors, disabled) {
+            selectors.forEach(selector => {
+                document.querySelectorAll(selector).forEach(el => {
+                    el.disabled = disabled;
+                });
+            });
+        }
+
+        function setDisplayForSelector(selector, displayValue) {
+            document.querySelectorAll(selector).forEach(el => {
+                el.style.display = displayValue;
+            });
+        }
+
+         async function mostrarSaludoUsuario(user) {
+    const saludo = document.getElementById('saludoUsuarioTexto');
+    if (!saludo) return;
+
+    let nombreUsuario = '';
+
+    try {
+        const staffDoc = await getDoc(doc(db, "Staff", user.phoneNumber));
+        if (staffDoc.exists()) {
+            const data = staffDoc.data();
+            nombreUsuario =
+                data.nombre ||
+                data.nombres ||
+                data.usuario ||
+                data.nick ||
+                '';
+        }
+    } catch (error) {
+        console.error("Error obteniendo nombre del usuario:", error);
+    }
+
+    saludo.textContent = nombreUsuario
+        ? `Hola, ${nombreUsuario}`
+        : `Hola, ${user.phoneNumber || 'Usuario'}`;
+}
+      onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        window.location.replace("index.html");
+    } else {
+        try {
+            const staffDoc = await getDoc(doc(db, "Staff", user.phoneNumber));
+
+            if (staffDoc.exists()) {
+                const staffData = staffDoc.data();
+                window.userRole = staffData.rol;
+                window.userPermisos = staffData.permisos || {};
+
+                if (window.userRole === "admin" && Object.keys(window.userPermisos).length === 0) {
+                    window.userPermisos = {
+                        verClientes: true,
+                        verPanelStaff: true,
+                        crearClientes: true,
+                        editarDatosPrincipales: true,
+                        editarDocumentos: true,
+                        verFacturacion: true,
+                        editarFacturacionFechaFactura: true,
+                        editarFacturacionFechaRadicacion: true,
+                        editarFacturacionValor: true,
+                        editarFacturacionEstado: true,
+                        editarFacturacionFechaPago: true,
+                        editarFacturacionMedio: true,
+                        gestionarPagos: true,
+                        verAlertasCartera: true,
+                        enviarCorreosCliente: true,
+                        enviarCorreosCartera: true
+                    };
+                }
+
+                if (!tienePermiso('verClientes')) {
+                    alert("No tienes permisos para ingresar a clientes.");
+                    await signOut(auth);
+                    window.location.replace("index.html");
+                    return;
+                }
+
+                aplicarPermisosNavegacion();
+                await mostrarSaludoUsuario(user);
+                inicializarSistema();
+
+            } else {
+                alert("Acceso denegado.");
+                await signOut(auth);
+                window.location.replace("index.html");
+            }
+        } catch (error) {
+            console.error("Error verificando rol/permisos:", error);
+        }
+    }
+});
+        function initTooltips() {
+            const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+            const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+        }
+
+        window.aplicarPermisosModal = function() {
+            const esSoloLectura = (window.userRole === "ver");
+            const puedeGuardar = !esSoloLectura && puedeEditarAlgoCliente();
+
+            const btnGuardar = document.getElementById('btn-guardar-cliente');
+            if (btnGuardar) btnGuardar.style.display = puedeGuardar ? 'block' : 'none';
+
+            const btnGuardarTop = document.getElementById('btn-guardar-cliente-top');
+            if (btnGuardarTop) btnGuardarTop.style.display = puedeGuardar ? 'inline-block' : 'none';
+
+            const btnEnviarAcceso = document.getElementById('btnEnviarMailCliente');
+            if (btnEnviarAcceso) btnEnviarAcceso.style.display = tienePermiso('enviarCorreosCliente') ? '' : 'none';
+
+            const btnEnviarCartera = document.getElementById('enviarAlertaEmailBtn');
+            if (btnEnviarCartera) btnEnviarCartera.style.display = tienePermiso('enviarCorreosCartera') ? '' : 'none';
+
+            const tabFact = document.getElementById('facturacion-tab')?.closest('li');
+            const paneFact = document.getElementById('facturacion-pane');
+            if (tabFact) tabFact.style.display = tienePermiso('verFacturacion') ? '' : 'none';
+            if (paneFact) paneFact.style.display = tienePermiso('verFacturacion') ? '' : 'none';
+
+            const tabAlertas = document.getElementById('alertas-tab')?.closest('li');
+            const paneAlertas = document.getElementById('alertas-pane');
+            if (tabAlertas) tabAlertas.style.display = tienePermiso('verAlertasCartera') ? '' : 'none';
+            if (paneAlertas) paneAlertas.style.display = tienePermiso('verAlertasCartera') ? '' : 'none';
+
+            setDisabledForSelectors([
+                '#datos-pane input',
+                '#datos-pane select',
+                '#datos-pane textarea'
+            ], esSoloLectura || !tienePermiso('editarDatosPrincipales'));
+
+            setDisabledForSelectors([
+                '#documentos-pane input',
+                '#documentos-pane select',
+                '#documentos-pane textarea',
+                '#documentos-pane button'
+            ], esSoloLectura || !tienePermiso('editarDocumentos'));
+
+            document.querySelectorAll('#facturacion-pane button[onclick^="window.abrirModalPagos"]').forEach(btn => {
+                btn.style.display = tienePermiso('gestionarPagos') ? '' : 'none';
+            });
+
+            for (let i = 1; i <= 12; i++) {
+                const factura = document.getElementById(`factura-${i}`);
+                const fechaFactura = document.getElementById(`fechaFactura-${i}`);
+                const radicacion = document.getElementById(`radicacion-${i}`);
+                const valor = document.getElementById(`valorFactura-${i}`);
+                const estado = document.getElementById(`estado-${i}`);
+                const pago = document.getElementById(`pago-${i}`);
+                const medio = document.getElementById(`medio-${i}`);
+                const limpiar = document.getElementById(`btnLimpiarFila-${i}`);
+
+                const yearFact = document.getElementById('billingYearSelect')?.value;
+                const esMesActualFact = window.isCurrentBillingMonth ? window.isCurrentBillingMonth(yearFact, i) : false;
+
+                if (factura) factura.disabled = esSoloLectura || !tienePermiso('editarFacturacionFechaFactura') || !esMesActualFact;
+                if (fechaFactura) fechaFactura.disabled = esSoloLectura || !tienePermiso('editarFacturacionFechaFactura') || !esMesActualFact;
+                if (radicacion) radicacion.disabled = esSoloLectura || !tienePermiso('editarFacturacionFechaRadicacion') || !esMesActualFact;
+                if (valor) valor.disabled = esSoloLectura || !tienePermiso('editarFacturacionValor') || !esMesActualFact;
+                if (estado) estado.disabled = esSoloLectura || !tienePermiso('editarFacturacionEstado') ? true : false;
+                if (pago) pago.disabled = esSoloLectura || !tienePermiso('editarFacturacionFechaPago') || !esMesActualFact;
+                if (medio) medio.disabled = esSoloLectura || !tienePermiso('editarFacturacionMedio') || !esMesActualFact;
+                if (limpiar) limpiar.style.display = (esSoloLectura ? 'none' : '');
+            }
+            if (typeof window.aplicarRestriccionesMesFacturacion === 'function') {
+                for (let i = 1; i <= 12; i++) window.aplicarRestriccionesMesFacturacion(i);
+            }
+
+            setDisabledForSelectors([
+                '#alertas-pane input',
+                '#alertas-pane select',
+                '#alertas-pane textarea'
+            ], esSoloLectura || !tienePermiso('verAlertasCartera'));
+
+            const saveSeguimientoBtn = document.getElementById('saveSeguimientoBtn');
+            if (saveSeguimientoBtn) saveSeguimientoBtn.disabled = esSoloLectura || !tienePermiso('gestionarPagos');
+
+            document.querySelectorAll('#modalNuevoCliente button:not(.nav-link):not(.btn-close):not([data-bs-dismiss="modal"])').forEach(btn => {
+                if (btn.id === 'btn-guardar-cliente' || btn.id === 'btn-guardar-cliente-top') return;
+                if (btn.id === 'enviarAlertaEmailBtn') return;
+                if (btn.id === 'saveSeguimientoBtn') return;
+            });
+
+            const globalStatus = document.getElementById('globalStatus');
+            if (globalStatus) globalStatus.disabled = esSoloLectura || !tienePermiso('editarDatosPrincipales');
+        }
+
+        function inicializarSistema() {
+    document.getElementById('fecha').valueAsDate = new Date();
+    const bYear = document.getElementById('billingYearSelect');
+    const curY = new Date().getFullYear();
+
+    for (let i = curY + 5; i >= curY - 10; i--) {
+        bYear.add(new Option(i, i));
+    }
+
+    bYear.value = curY;
+
+    renderDocumentItems();
+    renderBillingTable();
+    cargarAsesores();
+    cargarClientes();
+    cargarMasterKeys();
+
+    initTooltips();
+
+    bYear.addEventListener('change', () => {
+        renderBillingTable();
+        if (window.clienteEnEdicion) {
+            window.cargarDatosFacturacion(window.clienteEnEdicion.facturacion);
+        }
+    });
+
+    document.getElementById('modalNuevoCliente').addEventListener('input', () => window.cambiosSinGuardar = true);
+    document.getElementById('modalNuevoCliente').addEventListener('change', () => window.cambiosSinGuardar = true);
+
+    const btnGuardarTop = document.getElementById('btn-guardar-cliente-top');
+    if (btnGuardarTop && !btnGuardarTop.dataset.boundSave) {
+        btnGuardarTop.addEventListener('click', () => document.getElementById('btn-guardar-cliente').click());
+        btnGuardarTop.dataset.boundSave = '1';
+    }
+
+    const btnGuardarAnticipo = document.getElementById('btnGuardarAnticipo');
+    if (btnGuardarAnticipo && !btnGuardarAnticipo.dataset.bound) {
+        btnGuardarAnticipo.addEventListener('click', window.guardarPagoAnticipado);
+        btnGuardarAnticipo.dataset.bound = '1';
+    }
+}
+
+        window.intentarCerrarModalCliente = function() {
+            if (window.cambiosSinGuardar) {
+                if (confirm("Ha gestionado información y aún no guarda cambios. ¿Está seguro de que desea salir y perder los cambios?")) {
+                    window.cambiosSinGuardar = false;
+                    bootstrap.Modal.getInstance(document.getElementById('modalNuevoCliente')).hide();
+                }
+            } else {
+                bootstrap.Modal.getInstance(document.getElementById('modalNuevoCliente')).hide();
+            }
+        }
+        window.abrirModalEnviarMail = function(nit) {
+            if (!tienePermiso('enviarCorreosCliente')) {
+                return alert("No tienes permiso para enviar correos de acceso.");
+            }
+            const c = window.clientesCache[nit];
+            if(!c) return;
+            document.getElementById('emNit').value = nit;
+            document.getElementById('emNombre').value = c.razonSocial || '';
+            document.getElementById('emCorreo').value = c.correoElectronico || '';
+            document.getElementById('emCarpeta').value = c.urlProyecto || c.carpetaProyecto || '';
+            window.actualizarUrlPreview();
+            new bootstrap.Modal('#modalEnviarMail').show();
+        }
+
+        window.construirUrlProyecto = function(valor) {
+            const limpio = (valor || '').trim();
+            if (!limpio) return '';
+            if (/^https?:\/\//i.test(limpio)) return limpio;
+            return CLIENT_BASE_URL + limpio.replace(/^\/+/, '');
+        }
+
+        window.actualizarUrlPreview = function() {
+            const carpeta = document.getElementById('emCarpeta').value.trim();
+            const urlFinal = window.construirUrlProyecto(carpeta);
+            document.getElementById('emUrlPreview').innerText = urlFinal || CLIENT_BASE_URL;
+        }
+
+        window.enviarCorreoAccesoCliente = async function() {
+            const nit = document.getElementById('emNit').value;
+            const nombre = document.getElementById('emNombre').value.trim();
+            const correo = document.getElementById('emCorreo').value.trim();
+            const carpeta = document.getElementById('emCarpeta').value.trim();
+            const urlFinal = window.construirUrlProyecto(carpeta);
+
+            if(!correo) return alert("El cliente no tiene un correo configurado en su perfil.");
+            if(!carpeta) return alert("Debe ingresar la ruta o carpeta del proyecto para generar la URL.");
+            if(!urlFinal) return alert("No fue posible construir la URL del proyecto.");
+
+            const btn = document.querySelector('#modalEnviarMail .btn.btn-primary');
+            const txtOriginal = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Enviando...';
+
+            try {
+                const templateParams = {
+                    to_email: correo,
+                    to_name: nombre || 'Cliente',
+                    client_name: nombre || 'Cliente',
+                    nit: nit,
+                    access_url: urlFinal,
+                    project_url: urlFinal,
+                    folder_name: carpeta,
+                    login_url: urlFinal,
+                    company_name: nombre || 'Cliente',
+                    subject: `Acceso al sistema - ${nombre || nit}`
+                };
+
+                await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ACCESS_ID, templateParams);
+
+                if (window.clientesCache[nit]) {
+                    window.clientesCache[nit].urlProyecto = urlFinal;
+                    window.clientesCache[nit].carpetaProyecto = carpeta;
+                    if (window.clienteEnEdicion && (window.clienteEnEdicion.nit === nit || document.getElementById('nit').value === nit)) {
+                        window.clienteEnEdicion.urlProyecto = urlFinal;
+                        window.clienteEnEdicion.carpetaProyecto = carpeta;
+                    }
+                }
+
+                alert(`Correo enviado correctamente a ${correo}`);
+                bootstrap.Modal.getInstance(document.getElementById('modalEnviarMail')).hide();
+            } catch (error) {
+                console.error('Error enviando correo de acceso:', error);
+                alert('No fue posible enviar el correo de acceso. Verifica el Service ID, el Template ID y las variables del template en EmailJS.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = txtOriginal;
+            }
+        }
+
+        window.enviarAlertaCarteraCorreo = async function() {
+            const cliente = window.clienteEnEdicion || {};
+            const correo = (cliente.correoElectronico || '').trim();
+            const nombre = cliente.razonSocial || 'Cliente';
+            const nit = cliente.nit || document.getElementById('nit').value || '';
+            const year = document.getElementById('billingYearSelect').value;
+
+            if(!correo) return alert('Este cliente no tiene correo electrónico registrado.');
+            if(!window.overdueInvoicesCache.length) return alert('No hay facturas en mora o pago parcial para enviar.');
+
+            const detalleTexto = window.overdueInvoicesCache.map(item => {
+                return `• ${item.month} ${year} | Factura: ${item.factura || 'S/N'} | Fecha factura: ${item.fechaFactura || 'Sin fecha'} | Fecha radicación: ${item.fechaRadicacion || 'Sin fecha'} | Valor: ${item.valorTotalFormato || '$0'} | Estado: ${item.estado || ''} | ${item.daysOverdue > 0 ? item.daysOverdue + ' días vencida' : 'Saldo pendiente'}`;
+            }).join('');
+
+            const detalleHtml = window.overdueInvoicesCache.map(item => `
+                <tr>
+                    <td style="padding:8px;border:1px solid #ddd;">${item.month} ${year}</td>
+                    <td style="padding:8px;border:1px solid #ddd;">${item.factura || 'S/N'}</td>
+                    <td style="padding:8px;border:1px solid #ddd;">${item.fechaFactura || 'Sin fecha'}</td>
+                    <td style="padding:8px;border:1px solid #ddd;">${item.fechaRadicacion || 'Sin fecha'}</td>
+                    <td style="padding:8px;border:1px solid #ddd;">${item.valorTotalFormato || '$0'}</td>
+                    <td style="padding:8px;border:1px solid #ddd;">${item.estado || ''}</td>
+                    <td style="padding:8px;border:1px solid #ddd;">${item.daysOverdue > 0 ? item.daysOverdue + ' días' : 'Pendiente'}</td>
+                </tr>
+            `).join('');
+
+            const btn = document.getElementById('enviarAlertaEmailBtn');
+            const txtOriginal = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Enviando...';
+
+            try {
+                const templateParams = {
+                    to_email: correo,
+                    to_name: nombre,
+                    client_name: nombre,
+                    nit: nit,
+                    facturas_mora_count: window.overdueInvoicesCache.length,
+                    overdue_count: window.overdueInvoicesCache.length,
+                    billing_year: year,
+                    overdue_summary: detalleTexto,
+                    overdue_summary_html: `<table style="border-collapse:collapse;width:100%;"><thead><tr><th style="padding:8px;border:1px solid #ddd;">Mes</th><th style="padding:8px;border:1px solid #ddd;">No. Factura</th><th style="padding:8px;border:1px solid #ddd;">Fecha factura</th><th style="padding:8px;border:1px solid #ddd;">Fecha radicación</th><th style="padding:8px;border:1px solid #ddd;">Valor</th><th style="padding:8px;border:1px solid #ddd;">Estado</th><th style="padding:8px;border:1px solid #ddd;">Mora</th></tr></thead><tbody>${detalleHtml}</tbody></table>`,
+                    subject: `Alerta de cartera - ${nombre}`
+                };
+
+                await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_CARTERA_ID, templateParams);
+                alert(`Alerta de cartera enviada correctamente a ${correo}`);
+            } catch (error) {
+                console.error('Error enviando alerta de cartera:', error);
+                alert('No fue posible enviar la alerta de cartera. Revisa el Template ID y las variables configuradas en EmailJS.');
+            } finally {
+                btn.disabled = window.overdueInvoicesCache.length === 0;
+                btn.innerHTML = txtOriginal;
+            }
+        }
+
+        // --- SISTEMA DE COLORES E INTERMITENCIA ---
+        window.actualizarColorSelect = function(selectElement) {
+            selectElement.classList.remove('select-estado-creada', 'select-estado-radicada', 'select-estado-mora', 'select-estado-pagado', 'select-estado-anticipado', 'select-estado-parcial', 'select-estado-anulado', 'select-estado-default');
+            const val = selectElement.value;
+            if (val === 'Creada') selectElement.classList.add('select-estado-creada');
+            else if (val === 'Radicada') selectElement.classList.add('select-estado-radicada');
+            else if (val === 'Mora') selectElement.classList.add('select-estado-mora');
+            else if (val === 'Pago Parcial') selectElement.classList.add('select-estado-parcial');
+            else if (val === 'Pagado' || val === 'Pagado/Anticipado') selectElement.classList.add('select-estado-pagado');
+            else if (val === 'Pago Anticipado') selectElement.classList.add('select-estado-anticipado');
+            else if (val === 'Anulado') selectElement.classList.add('select-estado-anulado');
+            else selectElement.classList.add('select-estado-default');
+        }
+
+        window.recalcularTodasLasMoras = function() {
+            for(let i = 1; i <= 12; i++) {
+                window.evaluarMoraFila(i);
+            }
+        }
+
+        window.ensureFacturaYearMonth = function(year, monthIndex) {
+            if(!window.clienteEnEdicion) window.clienteEnEdicion = { facturacion: {} };
+            if(!window.clienteEnEdicion.facturacion) window.clienteEnEdicion.facturacion = {};
+            if(!window.clienteEnEdicion.facturacion[year]) window.clienteEnEdicion.facturacion[year] = {};
+            if(!window.clienteEnEdicion.facturacion[year][monthIndex]) window.clienteEnEdicion.facturacion[year][monthIndex] = {};
+            return window.clienteEnEdicion.facturacion[year][monthIndex];
+        }
+
+        window.getBillingToday = function() {
+            const d = new Date();
+            d.setHours(0,0,0,0);
+            return d;
+        }
+
+        window.isFutureBillingMonth = function(year, monthIndex) {
+            const today = window.getBillingToday();
+            const currentYear = today.getFullYear();
+            const currentMonth = today.getMonth() + 1;
+            year = parseInt(year);
+            monthIndex = parseInt(monthIndex);
+            return year > currentYear || (year === currentYear && monthIndex > currentMonth);
+        }
+
+        window.isCurrentBillingMonth = function(year, monthIndex) {
+            const today = window.getBillingToday();
+            const currentYear = today.getFullYear();
+            const currentMonth = today.getMonth() + 1;
+            year = parseInt(year);
+            monthIndex = parseInt(monthIndex);
+            return year === currentYear && monthIndex === currentMonth;
+        }
+
+        window.getLastDateForMonth = function(year, monthIndex) {
+            const date = new Date(parseInt(year), parseInt(monthIndex), 0);
+            return date.toISOString().split('T')[0];
+        }
+
+        window.actualizarPromptCrearFactura = function(monthIndex) {
+            const year = document.getElementById('billingYearSelect').value;
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            const factura = document.getElementById(`factura-${monthIndex}`);
+            if (!factura) return;
+
+            const debeMostrar = !!(
+                billData &&
+                billData.pagoAnticipadoMesActual &&
+                (!billData.factura || String(billData.factura).trim() === '') &&
+                window.isCurrentBillingMonth(year, monthIndex)
+            );
+
+            if (debeMostrar) {
+                factura.placeholder = 'CREAR FACTURA';
+                factura.classList.add('factura-pendiente-crear');
+            } else {
+                factura.placeholder = '';
+                factura.classList.remove('factura-pendiente-crear');
+            }
+        }
+
+        window.aplicarRestriccionesMesFacturacion = function(monthIndex) {
+            const year = document.getElementById('billingYearSelect').value;
+            const isCurrentMonth = window.isCurrentBillingMonth(year, monthIndex);
+            const row = document.getElementById(`billing-row-${monthIndex}`);
+            const factura = document.getElementById(`factura-${monthIndex}`);
+            const fechaFactura = document.getElementById(`fechaFactura-${monthIndex}`);
+            const radicacion = document.getElementById(`radicacion-${monthIndex}`);
+            const valor = document.getElementById(`valorFactura-${monthIndex}`);
+            const pagosBtn = document.getElementById(`btnGestionarPagos-${monthIndex}`);
+            const pago = document.getElementById(`pago-${monthIndex}`);
+            const medio = document.getElementById(`medio-${monthIndex}`);
+            const estado = document.getElementById(`estado-${monthIndex}`);
+            const btnLimpiar = document.getElementById(`btnLimpiarFila-${monthIndex}`);
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            const bloquearFila = !isCurrentMonth;
+            const estadoActual = billData.estado || (estado ? estado.value : '') || '';
+
+            if (row) row.classList.toggle('fila-bloqueada-futura', bloquearFila);
+
+            if (fechaFactura) fechaFactura.max = window.getLastDateForMonth(year, monthIndex);
+            if (radicacion) radicacion.max = window.getLastDateForMonth(year, monthIndex);
+            if (pago) pago.max = window.getBillingToday().toISOString().split('T')[0];
+
+            if (factura) { factura.disabled = bloquearFila; factura.readOnly = bloquearFila; }
+            if (fechaFactura) fechaFactura.disabled = bloquearFila;
+            if (radicacion) radicacion.disabled = bloquearFila;
+            if (valor) valor.disabled = bloquearFila;
+            if (pago) pago.disabled = bloquearFila;
+            if (medio) medio.disabled = bloquearFila;
+            if (pagosBtn) pagosBtn.disabled = bloquearFila;
+            if (btnLimpiar) btnLimpiar.disabled = false;
+
+            if (estado) {
+                const selectedValue = estado.value || estadoActual || '';
+                let options = [];
+
+                if (isCurrentMonth) {
+                    options = [
+                        { value: '', label: 'Seleccionar...' },
+                        { value: 'Creada', label: 'Creada' },
+                        { value: 'Radicada', label: 'Radicada' },
+                        { value: 'Pago Anticipado', label: 'Pago Anticipado' },
+                        { value: 'Pago Parcial', label: 'Pago Parcial' },
+                        { value: 'Pagado', label: 'Pagado' },
+                        { value: 'Mora', label: 'Mora', extra: 'class="fw-bold text-danger"' },
+                        { value: 'Anulado', label: 'Anulado' }
+                    ];
+                } else {
+                    options = [{ value: '', label: 'Seleccionar...' }];
+                    if (selectedValue && !['', 'Pago Anticipado'].includes(selectedValue)) {
+                        options.push({ value: selectedValue, label: selectedValue });
+                    }
+                    options.push({ value: 'Pago Anticipado', label: 'Pago Anticipado' });
+                }
+
+                estado.innerHTML = options.map(opt => `<option value="${opt.value}" ${opt.extra || ''}>${opt.label}</option>`).join('');
+                estado.value = options.some(opt => opt.value === selectedValue) ? selectedValue : '';
+                estado.disabled = false;
+                window.actualizarColorSelect(estado);
+            }
+            window.actualizarPromptCrearFactura(monthIndex);
+            window.actualizarIntermitenciaFechasFacturacion(monthIndex);
+        }
+
+        window.validarFechaNoFutura = function(input, monthIndex, etiqueta) {
+            if(!input || !input.value) return true;
+            const year = document.getElementById('billingYearSelect').value;
+            const valor = input.value;
+            const max = window.getLastDateForMonth(year, monthIndex);
+            if(valor > max) {
+                alert(`${etiqueta} no puede ser de meses posteriores al mes seleccionado.`);
+                input.value = '';
+                return false;
+            }
+            return true;
+        }
+
+        window.actualizarIntermitenciaFechasFacturacion = function(monthIndex) {
+            const year = document.getElementById('billingYearSelect').value;
+            const esMesActual = window.isCurrentBillingMonth(year, monthIndex);
+
+            const fechaFactura = document.getElementById(`fechaFactura-${monthIndex}`);
+            const fechaRadicacion = document.getElementById(`radicacion-${monthIndex}`);
+            const fechaPago = document.getElementById(`pago-${monthIndex}`);
+            const factura = document.getElementById(`factura-${monthIndex}`)?.value?.trim() || '';
+            const valor = document.getElementById(`valorFactura-${monthIndex}`)?.value?.trim() || '';
+            const medio = document.getElementById(`medio-${monthIndex}`)?.value?.trim() || '';
+            const estado = document.getElementById(`estado-${monthIndex}`)?.value || '';
+
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            const tieneAbonos = window.obtenerPagosVisiblesMes ? window.obtenerPagosVisiblesMes(year, monthIndex).length > 0 : !!(billData?.pagosParciales && Object.keys(billData.pagosParciales).length);
+            const tieneMovimiento = !!(factura || valor || medio || tieneAbonos || (estado && estado !== 'Pago Anticipado'));
+
+            [fechaFactura, fechaRadicacion, fechaPago].forEach(input => input?.classList.remove('fecha-faltante-intermitente'));
+
+            if (!esMesActual || !tieneMovimiento) return;
+
+            if (fechaFactura && !fechaFactura.value) fechaFactura.classList.add('fecha-faltante-intermitente');
+            if (fechaRadicacion && !fechaRadicacion.value) fechaRadicacion.classList.add('fecha-faltante-intermitente');
+
+            const requiereFechaPago = ['Pagado', 'Pago Parcial', 'Mora'].includes(estado) || tieneAbonos;
+            if (requiereFechaPago && fechaPago && !fechaPago.value) fechaPago.classList.add('fecha-faltante-intermitente');
+        }
+
+        window.handleEstadoFacturacionChange = function(monthIndex) {
+            const select = document.getElementById(`estado-${monthIndex}`);
+            if (!select) return;
+
+            if (select.value === 'Pago Anticipado') {
+                window.abrirModalPagoAnticipado(monthIndex);
+                return;
+            }
+
+            window.evaluarMoraFila(monthIndex);
+        }
+
+        window.obtenerAnticipoFila = function(monthIndex) {
+            const year = document.getElementById('billingYearSelect').value;
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+
+            if (billData.anticipoAplicado) return billData.anticipoAplicado;
+            if (billData.pagoAnticipadoMesActual) return billData.pagoAnticipadoMesActual;
+            if (billData.anticiposGenerados) {
+                const firstKey = Object.keys(billData.anticiposGenerados)[0];
+                if (firstKey) return billData.anticiposGenerados[firstKey];
+            }
+            return null;
+        }
+
+        window.obtenerReciboAnticipoDeFila = function(monthIndex) {
+            const anticipo = window.obtenerAnticipoFila(monthIndex);
+            if (!anticipo) return null;
+
+            const recibos = Array.isArray(anticipo.recibosPorMes) ? anticipo.recibosPorMes : [];
+            const reciboMes = recibos.find(item => parseInt(item.month, 10) === parseInt(monthIndex, 10));
+
+            if (reciboMes) {
+                return {
+                    ...reciboMes,
+                    valorTotalAnticipo: parseFloat(anticipo.valorTotal || anticipo.valor || 0) || 0,
+                    mesesTexto: anticipo.mesesTexto || [],
+                    observacion: anticipo.observacion || reciboMes.observacion || ''
+                };
+            }
+
+            return {
+                id: anticipo.id,
+                fecha: anticipo.fecha || '',
+                recibo: anticipo.recibo || '',
+                month: monthIndex,
+                monthLabel: months[monthIndex - 1] + ' ' + document.getElementById('billingYearSelect').value,
+                valor: parseFloat(anticipo.valorPorMes || anticipo.valor || 0) || 0,
+                valorTotalAnticipo: parseFloat(anticipo.valorTotal || anticipo.valor || 0) || 0,
+                observacion: anticipo.observacion || '',
+                referenciaManual: anticipo.referenciaManual || '',
+                mesesTexto: anticipo.mesesTexto || []
+            };
+        }
+
+        window.obtenerAbonosAutomaticosAnticipo = function(year, monthIndex) {
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            const reciboMes = window.obtenerReciboAnticipoDeFila(monthIndex);
+
+            if (!reciboMes) return [];
+
+            const tieneAnticipo = !!(
+                billData.anticipoAplicado ||
+                billData.pagoAnticipadoMesActual ||
+                (billData.anticiposGenerados && Object.keys(billData.anticiposGenerados).length)
+            );
+
+            if (!tieneAnticipo) return [];
+
+            return [{
+                id: `auto-anticipo-${reciboMes.id || monthIndex}`,
+                fecha: reciboMes.fecha || '',
+                recibo: reciboMes.recibo || '',
+                monto: parseFloat(reciboMes.valor || 0) || 0,
+                url: null,
+                fileName: null,
+                automatico: true,
+                tipo: 'anticipo',
+                referenciaManual: reciboMes.referenciaManual || '',
+                observacion: reciboMes.observacion || ''
+            }];
+        }
+
+        window.obtenerPagosVisiblesMes = function(year, monthIndex) {
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            const pagosManual = billData.pagosParciales || {};
+            const pagos = [];
+
+            Object.keys(pagosManual).forEach(id => {
+                pagos.push({
+                    id,
+                    ...pagosManual[id],
+                    automatico: false
+                });
+            });
+
+            pagos.push(...window.obtenerAbonosAutomaticosAnticipo(year, monthIndex));
+
+            pagos.sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+            return pagos;
+        }
+
+        window.obtenerTotalAbonadoMes = function(year, monthIndex) {
+            const pagos = window.obtenerPagosVisiblesMes(year, monthIndex);
+            return pagos.reduce((sum, p) => sum + (parseFloat(p.monto) || 0), 0);
+        }
+
+        // --- MÁQUINA DE ESTADOS AUTOMÁTICA ---
+        window.evaluarMoraFila = function(monthIndex) {
+            const year = document.getElementById('billingYearSelect').value;
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            const diasMora = parseInt(document.getElementById('diasMora').value) || 30;
+
+            const facturaInput = document.getElementById(`factura-${monthIndex}`);
+            const radicacionInput = document.getElementById(`radicacion-${monthIndex}`);
+            const inputValorTabla = document.getElementById(`valorFactura-${monthIndex}`);
+            const selectEstado = document.getElementById(`estado-${monthIndex}`);
+
+            if (!selectEstado) return;
+
+            const factura = facturaInput ? facturaInput.value.trim() : '';
+            const radicacion = radicacionInput ? radicacionInput.value : '';
+            const valTotalStr = inputValorTabla ? inputValorTabla.value : '0';
+            const valTotal = parseFloat(valTotalStr) || 0;
+            billData.valorTotal = valTotalStr;
+
+            const abonado = window.obtenerTotalAbonadoMes(year, monthIndex);
+            const estadoActual = selectEstado.value;
+            const today = window.getBillingToday();
+
+            if (estadoActual === 'Anulado') {
+                billData.estado = 'Anulado';
+                window.actualizarColorSelect(selectEstado);
+                window.syncBotonesAnticipoFila(monthIndex);
+                window.aplicarRestriccionesMesFacturacion(monthIndex);
+                window.checkOverdueInvoices();
+                return;
+            }
+
+            let estadoFinal = estadoActual;
+
+            if (valTotal > 0 && abonado >= valTotal) {
+                estadoFinal = 'Pagado';
+            } else if (valTotal > 0 && abonado > 0 && abonado < valTotal) {
+                estadoFinal = 'Pago Parcial';
+            } else if (billData.pagoAnticipadoMesActual) {
+                estadoFinal = 'Pagado';
+            } else if (billData.anticipoAplicado) {
+                const tieneFacturaFormalizada = !!(factura || radicacion || valTotal > 0);
+                estadoFinal = tieneFacturaFormalizada ? 'Pagado' : 'Pago Anticipado';
+            } else {
+                if (radicacion) {
+                    const radDate = new Date(radicacion + 'T00:00:00');
+                    radDate.setDate(radDate.getDate() + diasMora);
+                    if (today > radDate) estadoFinal = 'Mora';
+                    else estadoFinal = 'Radicada';
+                } else if (factura) {
+                    estadoFinal = 'Creada';
+                } else if (billData.anticiposGenerados && Object.keys(billData.anticiposGenerados).length) {
+                    estadoFinal = 'Pago Anticipado';
+                } else {
+                    estadoFinal = '';
+                }
+            }
+
+            billData.estado = estadoFinal;
+            window.aplicarRestriccionesMesFacturacion(monthIndex);
+            selectEstado.value = estadoFinal;
+            window.actualizarColorSelect(selectEstado);
+            window.syncBotonesAnticipoFila(monthIndex);
+            window.actualizarIntermitenciaFechasFacturacion(monthIndex);
+            window.checkOverdueInvoices();
+        }
+
+        window.syncBotonesAnticipoFila = function(monthIndex) {
+            const year = document.getElementById('billingYearSelect').value;
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            const btnVerRecibo = document.getElementById(`btnVerReciboAnticipo-${monthIndex}`);
+            const btnVerDetalle = document.getElementById(`btnVerDetalleAnticipo-${monthIndex}`);
+
+            const tieneAnticipo = !!(
+                billData.anticipoAplicado ||
+                billData.pagoAnticipadoMesActual ||
+                (billData.anticiposGenerados && Object.keys(billData.anticiposGenerados).length)
+            );
+
+            if (btnVerRecibo) btnVerRecibo.classList.toggle('d-none', !tieneAnticipo);
+            if (btnVerDetalle) btnVerDetalle.classList.toggle('d-none', !tieneAnticipo);
+        }
+
+        window.renderMesesAnticipo = function(sourceMonth) {
+            const year = document.getElementById('billingYearSelect').value;
+            const container = document.getElementById('anticipoMesesContainer');
+            container.innerHTML = '';
+
+            for (let i = 1; i <= 12; i++) {
+                const disabled = i <= sourceMonth;
+                const col = document.createElement('div');
+                col.className = 'col-md-4 mb-2';
+                col.innerHTML = `
+                    <div class="form-check border rounded p-2 bg-white ${disabled ? 'opacity-50' : ''}">
+                        <input class="form-check-input" type="checkbox" value="${i}" id="anticipoMesCheck-${i}" ${disabled ? 'disabled' : ''}>
+                        <label class="form-check-label fw-bold" for="anticipoMesCheck-${i}">${months[i - 1]} ${year}</label>
+                    </div>`;
+                container.appendChild(col);
+            }
+        }
+
+        window.abrirModalPagoAnticipado = function(monthIndex) {
+            const nit = document.getElementById('nit').value;
+            if (!nit) {
+                const select = document.getElementById(`estado-${monthIndex}`);
+                if (select) select.value = '';
+                return alert('Por favor, guarde la información del cliente primero para habilitar pagos anticipados.');
+            }
+
+            const year = document.getElementById('billingYearSelect').value;
+            const valorFilaActual = parseFloat(document.getElementById(`valorFactura-${monthIndex}`)?.value || '0') || 0;
+            const valorContrato = parseFloat(document.getElementById('valorContratado')?.value || '0') || 0;
+
+            window.currentAnticipo = { nit, year, sourceMonth: monthIndex };
+            document.getElementById('anticipoMesOrigen').value = `${months[monthIndex - 1]} ${year}`;
+            document.getElementById('anticipoFecha').value = new Date().toISOString().split('T')[0];
+            document.getElementById('anticipoRecibo').value = '';
+            document.getElementById('anticipoValor').value = valorFilaActual > 0 ? valorFilaActual : (valorContrato > 0 ? valorContrato : '');
+            document.getElementById('anticipoObservacion').value = 'Pago anticipado de membresía';
+            window.renderMesesAnticipo(monthIndex);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPagoAnticipado')).show();
+        }
+
+        window.obtenerUltimoConsecutivoReciboAnticipo = function() {
+            let maxConsecutivo = 0;
+            const facturacion = window.clienteEnEdicion?.facturacion || {};
+
+            Object.values(facturacion).forEach(yearData => {
+                if (!yearData) return;
+                Object.values(yearData).forEach(monthData => {
+                    if (!monthData) return;
+
+                    const bolsas = [];
+                    if (monthData.anticiposGenerados) bolsas.push(...Object.values(monthData.anticiposGenerados));
+                    if (monthData.anticipoAplicado) bolsas.push(monthData.anticipoAplicado);
+                    if (monthData.pagoAnticipadoMesActual) bolsas.push(monthData.pagoAnticipadoMesActual);
+
+                    bolsas.forEach(item => {
+                        const recibos = Array.isArray(item?.recibosPorMes) ? item.recibosPorMes : [];
+                        recibos.forEach(rec => {
+                            const numero = parseInt(rec?.consecutivo, 10);
+                            if (!isNaN(numero) && numero > maxConsecutivo) maxConsecutivo = numero;
+                        });
+
+                        const legacyMatch = String(item?.recibo || '').match(/(\d+)/);
+                        if (legacyMatch) {
+                            const numero = parseInt(legacyMatch[1], 10);
+                            if (!isNaN(numero) && numero > maxConsecutivo) maxConsecutivo = numero;
+                        }
+                    });
+                });
+            });
+
+            return maxConsecutivo;
+        }
+
+        window.generarConsecutivoReciboAnticipo = function(offset = 1) {
+            const numero = window.obtenerUltimoConsecutivoReciboAnticipo() + offset;
+            return {
+                consecutivo: numero,
+                codigo: 'RCA-' + String(numero).padStart(6, '0')
+            };
+        }
+
+        window.guardarPagoAnticipado = function() {
+            if (!window.currentAnticipo) return;
+
+            const { year, sourceMonth } = window.currentAnticipo;
+            const fecha = document.getElementById('anticipoFecha').value;
+            const reciboBaseManual = document.getElementById('anticipoRecibo').value.trim();
+            const valor = parseFloat(document.getElementById('anticipoValor').value || '0');
+            const observacion = document.getElementById('anticipoObservacion').value.trim();
+            const seleccionados = Array.from(document.querySelectorAll('#anticipoMesesContainer input[type="checkbox"]:checked')).map(el => parseInt(el.value, 10));
+
+            if (!fecha) return alert('La fecha del recibo es obligatoria.');
+            if (valor <= 0) return alert('El valor anticipado debe ser mayor a cero.');
+            if (!seleccionados.length) return alert('Seleccione al menos un mes a cubrir.');
+
+            const billOrigen = window.ensureFacturaYearMonth(year, sourceMonth);
+            if (!billOrigen.anticiposGenerados) billOrigen.anticiposGenerados = {};
+
+            const mesesCubiertos = [sourceMonth, ...seleccionados];
+            const valorPorMes = Math.round((valor / mesesCubiertos.length) * 100) / 100;
+            const anticipoId = 'ANT-' + Date.now();
+            const mesesTexto = mesesCubiertos.map(m => `${months[m - 1]} ${year}`);
+
+            const recibosPorMes = mesesCubiertos.map((monthNumber, idx) => {
+                const consecutivoData = window.generarConsecutivoReciboAnticipo(idx + 1);
+                return {
+                    id: anticipoId + '-MES-' + monthNumber,
+                    anticipoId,
+                    fecha,
+                    month: monthNumber,
+                    monthLabel: `${months[monthNumber - 1]} ${year}`,
+                    consecutivo: consecutivoData.consecutivo,
+                    recibo: consecutivoData.codigo,
+                    referenciaManual: reciboBaseManual || '',
+                    valor: valorPorMes,
+                    observacion,
+                    sourceMonth,
+                    targetMonth: monthNumber
+                };
+            });
+
+            const reciboMesActual = recibosPorMes.find(item => item.month === sourceMonth);
+
+            const anticipo = {
+                id: anticipoId,
+                fecha,
+                recibo: reciboMesActual?.recibo || '',
+                referenciaManual: reciboBaseManual || '',
+                valor,
+                valorTotal: valor,
+                valorPorMes,
+                observacion,
+                sourceMonth,
+                meses: mesesCubiertos,
+                mesesFuturos: seleccionados,
+                mesesTexto,
+                recibosPorMes
+            };
+
+            billOrigen.anticiposGenerados[anticipoId] = anticipo;
+            billOrigen.pagoAnticipadoMesActual = {
+                id: anticipoId,
+                fecha,
+                recibo: reciboMesActual?.recibo || '',
+                referenciaManual: reciboBaseManual || '',
+                valor: valorPorMes,
+                valorTotal: valor,
+                valorPorMes,
+                observacion,
+                sourceMonth,
+                targetMonth: sourceMonth,
+                meses: mesesCubiertos,
+                mesesTexto,
+                recibosPorMes,
+                reciboMes: reciboMesActual
+            };
+            billOrigen.fechaPago = fecha;
+            billOrigen.valorTotal = valorPorMes;
+            billOrigen.valorBase = valorPorMes;
+            billOrigen.estado = 'Pagado';
+
+            const inputValorOrigen = document.getElementById(`valorFactura-${sourceMonth}`);
+            if (inputValorOrigen) inputValorOrigen.value = valorPorMes;
+
+            const inputPagoOrigen = document.getElementById(`pago-${sourceMonth}`);
+            if (inputPagoOrigen && !inputPagoOrigen.value) inputPagoOrigen.value = fecha;
+
+            mesesCubiertos.forEach(targetMonth => {
+                const billTarget = window.ensureFacturaYearMonth(year, targetMonth);
+                const reciboMes = recibosPorMes.find(item => item.month === targetMonth) || null;
+
+                if (!billTarget.valorTotal || parseFloat(billTarget.valorTotal || 0) <= 0) {
+                    billTarget.valorTotal = valorPorMes;
+                }
+                if (billTarget.valorBase === undefined || parseFloat(billTarget.valorBase || 0) <= 0) {
+                    billTarget.valorBase = valorPorMes;
+                }
+
+                const inputValorTarget = document.getElementById(`valorFactura-${targetMonth}`);
+                if (inputValorTarget && (!inputValorTarget.value || parseFloat(inputValorTarget.value || 0) <= 0)) {
+                    inputValorTarget.value = valorPorMes;
+                }
+
+                if (targetMonth === sourceMonth) {
+                    billTarget.pagoAnticipadoMesActual = {
+                        ...billOrigen.pagoAnticipadoMesActual,
+                        reciboMes
+                    };
+                    billTarget.estado = 'Pagado';
+                    return;
+                }
+
+                billTarget.anticipoAplicado = {
+                    id: anticipoId,
+                    fecha,
+                    recibo: reciboMes?.recibo || '',
+                    referenciaManual: reciboBaseManual || '',
+                    valor: valorPorMes,
+                    valorTotal: valor,
+                    valorPorMes,
+                    observacion,
+                    sourceMonth,
+                    targetMonth,
+                    meses: mesesCubiertos,
+                    mesesTexto,
+                    recibosPorMes,
+                    reciboMes
+                };
+                billTarget.estado = 'Pago Anticipado';
+            });
+
+            const selectOrigen = document.getElementById(`estado-${sourceMonth}`);
+            if (selectOrigen) selectOrigen.value = 'Pagado';
+
+            bootstrap.Modal.getInstance(document.getElementById('modalPagoAnticipado')).hide();
+            window.cambiosSinGuardar = true;
+            for (let i = 1; i <= 12; i++) window.evaluarMoraFila(i);
+            window.verReciboAnticipo(sourceMonth);
+        }
+
+        window.obtenerAnticipoFila = function(monthIndex) {
+            const year = document.getElementById('billingYearSelect').value;
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            if (billData.anticipoAplicado) return billData.anticipoAplicado;
+            if (billData.pagoAnticipadoMesActual) return billData.pagoAnticipadoMesActual;
+            if (billData.anticiposGenerados) {
+                const firstKey = Object.keys(billData.anticiposGenerados)[0];
+                if(firstKey) return billData.anticiposGenerados[firstKey];
+            }
+            return null;
+        }
+
+        window.obtenerReciboAnticipoDeFila = function(monthIndex) {
+            const anticipo = window.obtenerAnticipoFila(monthIndex);
+            if (!anticipo) return null;
+
+            const recibos = Array.isArray(anticipo.recibosPorMes) ? anticipo.recibosPorMes : [];
+            const reciboMes = recibos.find(item => parseInt(item.month, 10) === parseInt(monthIndex, 10));
+            if (reciboMes) {
+                return {
+                    ...reciboMes,
+                    valorTotalAnticipo: parseFloat(anticipo.valorTotal || anticipo.valor || 0) || 0,
+                    mesesTexto: anticipo.mesesTexto || [],
+                    observacion: anticipo.observacion || reciboMes.observacion || ''
+                };
+            }
+
+            return {
+                id: anticipo.id,
+                fecha: anticipo.fecha || '',
+                recibo: anticipo.recibo || '',
+                month: monthIndex,
+                monthLabel: months[monthIndex - 1] + ' ' + document.getElementById('billingYearSelect').value,
+                valor: parseFloat(anticipo.valorPorMes || anticipo.valor || 0) || 0,
+                valorTotalAnticipo: parseFloat(anticipo.valorTotal || anticipo.valor || 0) || 0,
+                observacion: anticipo.observacion || '',
+                referenciaManual: anticipo.referenciaManual || '',
+                mesesTexto: anticipo.mesesTexto || []
+            };
+        }
+
+        window.construirItemsReciboAnticipo = function(monthIndex) {
+            const anticipo = window.obtenerAnticipoFila(monthIndex);
+            if (!anticipo) return [];
+            const reciboMes = window.obtenerReciboAnticipoDeFila(monthIndex);
+            if (!reciboMes) return [];
+
+            return [{
+                concepto: 'Pago anticipado de membresía',
+                monthLabel: reciboMes.monthLabel || (months[monthIndex - 1] + ' ' + document.getElementById('billingYearSelect').value),
+                recibo: reciboMes.recibo || '',
+                valor: parseFloat(reciboMes.valor || 0) || 0
+            }];
+        }
+
+        window.verReciboAnticipo = function(monthIndex) {
+            const anticipo = window.obtenerAnticipoFila(monthIndex);
+            const reciboMes = window.obtenerReciboAnticipoDeFila(monthIndex);
+            if (!anticipo || !reciboMes) return alert('No existe anticipo registrado para esta fila.');
+
+            const items = window.construirItemsReciboAnticipo(monthIndex);
+            const body = document.getElementById('reciboAnticipoItemsBody');
+            body.innerHTML = items.map(item => `
+                <tr>
+                    <td>${item.concepto}</td>
+                    <td>${item.monthLabel}</td>
+                    <td>${item.recibo}</td>
+                    <td class="text-end">$${(parseFloat(item.valor) || 0).toLocaleString('es-CO')}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('reciboAnticipoNumero').textContent = reciboMes.recibo || '';
+            document.getElementById('reciboAnticipoFecha').textContent = reciboMes.fecha || anticipo.fecha || '';
+            document.getElementById('reciboAnticipoCliente').textContent = document.getElementById('razonSocial')?.value || 'Cliente';
+            document.getElementById('reciboAnticipoNit').textContent = document.getElementById('nit')?.value || '';
+            document.getElementById('reciboAnticipoCiudad').textContent = document.getElementById('ciudad')?.value || '';
+            document.getElementById('reciboAnticipoValor').textContent = '$' + (parseFloat(reciboMes.valor || 0) || 0).toLocaleString('es-CO');
+
+            let observacionTexto = reciboMes.observacion || anticipo.observacion || 'Sin observación';
+            if (reciboMes.referenciaManual) {
+                observacionTexto += ` | Referencia manual: ${reciboMes.referenciaManual}`;
+            }
+            document.getElementById('reciboAnticipoObservacion').textContent = observacionTexto;
+
+            window.reciboAnticipoActual = {
+                monthIndex,
+                anticipoId: anticipo.id,
+                recibo: reciboMes
+            };
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalVerReciboAnticipo')).show();
+        }
+
+        window.verDetalleAnticipo = function(monthIndex) {
+            const anticipo = window.obtenerAnticipoFila(monthIndex);
+            const reciboMes = window.obtenerReciboAnticipoDeFila(monthIndex);
+            if (!anticipo || !reciboMes) return alert('No existe anticipo registrado para esta fila.');
+            const origen = anticipo.sourceMonth ? months[anticipo.sourceMonth - 1] : 'N/A';
+            alert(`Recibo del mes: ${reciboMes.recibo || 'N/A'}
+Fecha: ${reciboMes.fecha || anticipo.fecha || 'N/A'}
+Mes origen: ${origen}
+Mes cubierto por esta fila: ${reciboMes.monthLabel || 'N/A'}
+Meses cubiertos del anticipo: ${(anticipo.mesesTexto || []).join(', ')}
+Valor de este recibo: $${(parseFloat(reciboMes.valor || 0) || 0).toLocaleString('es-CO')}
+Valor total del anticipo: $${(parseFloat(anticipo.valorTotal || anticipo.valor || 0) || 0).toLocaleString('es-CO')}`);
+        }
+
+        window.imprimirReciboAnticipoActual = function() {
+    document.body.classList.add('printing-recibo-anticipo');
+    window.print();
+    setTimeout(() => {
+        document.body.classList.remove('printing-recibo-anticipo');
+    }, 500);
+};
+window.removerAnticiposRelacionados = function(year, monthIndex) {
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            if (billData.anticiposGenerados) {
+                Object.values(billData.anticiposGenerados).forEach(anticipo => {
+                    (anticipo.mesesFuturos || anticipo.meses || []).forEach(targetMonth => {
+                        const billTarget = window.ensureFacturaYearMonth(year, targetMonth);
+                        if (billTarget.anticipoAplicado && billTarget.anticipoAplicado.id === anticipo.id) {
+                            delete billTarget.anticipoAplicado;
+                            delete billTarget.estado;
+                        }
+                    });
+                    if (billData.pagoAnticipadoMesActual && billData.pagoAnticipadoMesActual.id === anticipo.id) {
+                        delete billData.pagoAnticipadoMesActual;
+                    }
+                });
+                delete billData.anticiposGenerados;
+            }
+            if (billData.anticipoAplicado) {
+                const anticipo = billData.anticipoAplicado;
+                const billOrigen = window.ensureFacturaYearMonth(year, anticipo.sourceMonth);
+                if (billOrigen.anticiposGenerados && billOrigen.anticiposGenerados[anticipo.id]) {
+                    delete billOrigen.anticiposGenerados[anticipo.id];
+                }
+                if (billOrigen.pagoAnticipadoMesActual && billOrigen.pagoAnticipadoMesActual.id === anticipo.id) {
+                    delete billOrigen.pagoAnticipadoMesActual;
+                }
+                delete billData.anticipoAplicado;
+            }
+        }
+
+        window.limpiarFilaFacturacion = function(monthIndex) {
+            if (!confirm(`¿Seguro que desea limpiar la fila de ${months[monthIndex - 1]}?`)) return;
+            const year = document.getElementById('billingYearSelect').value;
+            document.getElementById(`factura-${monthIndex}`).value = '';
+            document.getElementById(`fechaFactura-${monthIndex}`).value = '';
+            document.getElementById(`radicacion-${monthIndex}`).value = '';
+            document.getElementById(`valorFactura-${monthIndex}`).value = '';
+            document.getElementById(`estado-${monthIndex}`).value = '';
+            document.getElementById(`pago-${monthIndex}`).value = '';
+            document.getElementById(`medio-${monthIndex}`).value = '';
+            const billData = window.ensureFacturaYearMonth(year, monthIndex);
+            window.removerAnticiposRelacionados(year, monthIndex);
+            delete billData.factura;
+            delete billData.fechaFactura;
+            delete billData.fechaRadicacion;
+            delete billData.valorTotal;
+            delete billData.estado;
+            delete billData.fechaPago;
+            delete billData.medio;
+            delete billData.valorBase;
+            delete billData.interesMora;
+            delete billData.pagosParciales;
+            delete billData.pagoAnticipadoMesActual;
+            window.cambiosSinGuardar = true;
+            for(let i = 1; i <= 12; i++) window.evaluarMoraFila(i);
+        }
+
+        window.abrirModalPagos = function(monthIndex) {
+            const nit = document.getElementById('nit').value;
+            if (!nit) return alert("Por favor, guarde la información del cliente primero para habilitar los abonos.");
+
+            const year = document.getElementById('billingYearSelect').value;
+            window.currentPago = { nit, year, month: monthIndex };
+            document.getElementById('pagosMes').innerText = months[monthIndex - 1] + " " + year;
+
+            if (!window.clienteEnEdicion) window.clienteEnEdicion = { facturacion: {} };
+            if (!window.clienteEnEdicion.facturacion) window.clienteEnEdicion.facturacion = {};
+            if (!window.clienteEnEdicion.facturacion[year]) window.clienteEnEdicion.facturacion[year] = {};
+            if (!window.clienteEnEdicion.facturacion[year][monthIndex]) {
+                window.clienteEnEdicion.facturacion[year][monthIndex] = { pagosParciales: {} };
+            }
+
+            const billData = window.clienteEnEdicion.facturacion[year][monthIndex];
+            const anticipo = window.obtenerAnticipoFila(monthIndex);
+
+            const inputValorTabla = document.getElementById(`valorFactura-${monthIndex}`);
+            const valorTabla = inputValorTabla ? inputValorTabla.value : '';
+
+            const inputFechaFacturaTabla = document.getElementById(`fechaFactura-${monthIndex}`);
+            const fechaFacturaTabla = inputFechaFacturaTabla ? inputFechaFacturaTabla.value : '';
+
+            const valorSugeridoAnticipo = anticipo ? (parseFloat(anticipo.valorPorMes || anticipo.valor || 0) || 0) : 0;
+            const valorModal = billData.valorTotal || valorTabla || (valorSugeridoAnticipo > 0 ? valorSugeridoAnticipo : '');
+
+            document.getElementById('pagoFechaFactura').value = billData.fechaFactura || fechaFacturaTabla || '';
+            document.getElementById('pagoValorTotal').value = valorModal;
+            document.getElementById('pagoInteresesMora').value = billData.interesMora || 0;
+
+            document.getElementById('pagoFecha').max = new Date().toISOString().split('T')[0];
+            document.getElementById('pagoFecha').value = new Date().toISOString().split('T')[0];
+            document.getElementById('pagoMonto').value = '';
+            document.getElementById('pagoRecibo').value = '';
+            document.getElementById('pagoArchivo').value = '';
+
+            billData.valorTotal = valorModal || billData.valorTotal || '';
+            if (anticipo && (!billData.fechaPago || billData.fechaPago === '')) {
+                billData.fechaPago = anticipo.fecha || '';
+            }
+
+            window.renderTablaPagos();
+            window.renderSeguimientosEnPagos();
+            new bootstrap.Modal('#pagosModal').show();
+        }
+
+        window.aplicarInteresMora = function() {
+            const interes = parseFloat(document.getElementById('pagoInteresesMora').value) || 0;
+            const { year, month } = window.currentPago;
+
+            if (!window.clienteEnEdicion.facturacion[year]) window.clienteEnEdicion.facturacion[year] = {};
+            if (!window.clienteEnEdicion.facturacion[year][month]) window.clienteEnEdicion.facturacion[year][month] = {};
+            let billData = window.clienteEnEdicion.facturacion[year][month];
+
+            billData.interesMora = interes;
+
+            if (billData.valorBase === undefined) {
+                const inputTabla = document.getElementById(`valorFactura-${month}`);
+                billData.valorBase = parseFloat(inputTabla.value) || 0;
+            }
+
+            const nuevoTotal = (parseFloat(billData.valorBase) || 0) + interes;
+            billData.valorTotal = nuevoTotal;
+            document.getElementById('pagoValorTotal').value = nuevoTotal;
+
+            const inputTabla = document.getElementById(`valorFactura-${month}`);
+            if (inputTabla) inputTabla.value = nuevoTotal;
+
+            window.calcularSaldos();
+        }
+
+        window.renderTablaPagos = function() {
+            const { year, month } = window.currentPago;
+            const tbody = document.getElementById('pagos-table-body');
+            tbody.innerHTML = '';
+
+            const pagos = window.obtenerPagosVisiblesMes(year, month);
+            let totalAbonado = 0;
+
+            if (!pagos.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-muted">No hay abonos registrados.</td></tr>';
+            } else {
+                pagos.forEach(p => {
+                    totalAbonado += parseFloat(p.monto) || 0;
+
+                    const btnRecibo = p.url
+                        ? `<a href="${p.url}" target="_blank" class="btn btn-sm btn-outline-info"><i class="bi bi-file-earmark-pdf-fill"></i> Ver Soporte</a>`
+                        : (p.tipo === 'anticipo'
+                            ? `<span class="badge bg-warning text-dark">Recibo de anticipo</span>`
+                            : 'N/A');
+
+                    const numRecibo = p.recibo
+                        ? `<span class="badge ${p.tipo === 'anticipo' ? 'bg-warning text-dark' : 'bg-secondary'}">${p.recibo}</span>`
+                        : 'N/A';
+
+                    const btnDel = p.automatico
+                        ? `<span class="badge bg-light text-dark border">Automático</span>`
+                        : `<button class="btn btn-sm btn-outline-danger" onclick="window.eliminarAbono('${p.id}')"><i class="bi bi-trash"></i></button>`;
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${p.fecha || ''}</td>
+                            <td>${numRecibo}</td>
+                            <td class="text-success fw-bold">$${(parseFloat(p.monto) || 0).toLocaleString()}</td>
+                            <td>${btnRecibo}</td>
+                            <td>${btnDel}</td>
+                        </tr>`;
+                });
+            }
+
+            window.calcularSaldos(totalAbonado);
+        }
+
+        window.renderSeguimientosEnPagos = function() {
+            const { year, month } = window.currentPago;
+            const segs = window.clienteEnEdicion?.facturacion?.[year]?.[month]?.seguimientos || {};
+            const tbody = document.getElementById('pagos-seguimientos-table-body');
+            tbody.innerHTML = '';
+
+            const keys = Object.keys(segs);
+            if (keys.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-muted">No hay seguimientos registrados para este mes.</td></tr>';
+            } else {
+                keys.forEach(k => {
+                    const s = segs[k];
+                    tbody.innerHTML += `<tr><td><span class="badge bg-info text-dark">${s.tipo}</span></td><td>${s.fecha}</td><td>${s.obs}</td></tr>`;
+                });
+            }
+        }
+
+        window.calcularSaldos = function(totalAbonadoOverride = null) {
+            let totalAbonado = 0;
+
+            if (totalAbonadoOverride !== null) {
+                totalAbonado = totalAbonadoOverride;
+            } else {
+                const { year, month } = window.currentPago;
+                totalAbonado = window.obtenerTotalAbonadoMes(year, month);
+            }
+
+            const valorTotalStr = document.getElementById('pagoValorTotal').value;
+            const valorTotal = parseFloat(valorTotalStr) || 0;
+            const saldo = Math.max(0, valorTotal - totalAbonado);
+
+            document.getElementById('lblTotalAbonado').innerText = totalAbonado.toLocaleString();
+            document.getElementById('lblSaldo').innerText = saldo.toLocaleString();
+
+            if (window.currentPago) {
+                const { year, month } = window.currentPago;
+                const billData = window.ensureFacturaYearMonth(year, month);
+                billData.valorTotal = valorTotalStr;
+
+                const inputTabla = document.getElementById(`valorFactura-${month}`);
+                if (inputTabla) inputTabla.value = valorTotalStr;
+            }
+
+            window.evaluarMoraFila(window.currentPago.month);
+            window.cambiosSinGuardar = true;
+        }
+
+        window.guardarAbono = async function() {
+            const fecha = document.getElementById('pagoFecha').value;
+            const recibo = document.getElementById('pagoRecibo').value;
+            const monto = document.getElementById('pagoMonto').value;
+            const file = document.getElementById('pagoArchivo').files[0];
+            const valorTotal = document.getElementById('pagoValorTotal').value;
+            const fechaFacturaModal = document.getElementById('pagoFechaFactura').value;
+
+            if (!valorTotal) return alert("Defina el 'Valor Total Factura' para que el sistema calcule los saldos correctamente.");
+            if (!fecha || !monto || parseFloat(monto) <= 0) return alert("Fecha y monto son obligatorios.");
+            if (fecha > new Date().toISOString().split('T')[0]) return alert('La fecha de pago no puede ser posterior a hoy.');
+
+            const btn = document.getElementById('btnGuardarAbono');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            try {
+                let url = null, fileName = null;
+                const { nit, year, month } = window.currentPago;
+
+                if (file) {
+                    const cleanName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+                    const sRef = storageRef(storage, `Membresias/${nit}/facturacion/${year}/${month}/pagos/${Date.now()}_${cleanName}`);
+                    const snapshot = await uploadBytesResumable(sRef, file);
+                    url = await getDownloadURL(snapshot.ref);
+                    fileName = file.name;
+                }
+
+                const id = Date.now().toString();
+                if (!window.clienteEnEdicion.facturacion[year][month].pagosParciales) {
+                    window.clienteEnEdicion.facturacion[year][month].pagosParciales = {};
+                }
+
+                window.clienteEnEdicion.facturacion[year][month].pagosParciales[id] = { fecha, recibo, monto, url, fileName };
+                window.clienteEnEdicion.facturacion[year][month].valorTotal = valorTotal;
+                window.clienteEnEdicion.facturacion[year][month].fechaFactura = fechaFacturaModal;
+                window.clienteEnEdicion.facturacion[year][month].fechaPago = fecha;
+
+                const inputFechaFacturaTabla = document.getElementById(`fechaFactura-${month}`);
+                if (inputFechaFacturaTabla) inputFechaFacturaTabla.value = fechaFacturaModal;
+
+                const inputValorTabla = document.getElementById(`valorFactura-${month}`);
+                if (inputValorTabla) inputValorTabla.value = valorTotal;
+
+                document.getElementById(`pago-${month}`).value = fecha;
+                document.getElementById('pagoMonto').value = '';
+                document.getElementById('pagoRecibo').value = '';
+                document.getElementById('pagoArchivo').value = '';
+
+                window.cambiosSinGuardar = true;
+                window.renderTablaPagos();
+            } catch (e) {
+                console.error(e);
+                alert("Error al guardar abono.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Abonar';
+            }
+        }
+
+
+
+        window.eliminarAbono = function(id) {
+            if(!confirm("¿Seguro que desea eliminar este abono?")) return;
+            const { year, month } = window.currentPago;
+            delete window.clienteEnEdicion.facturacion[year][month].pagosParciales[id];
+            window.cambiosSinGuardar = true;
+            window.renderTablaPagos();
+        }
+
+        function renderBillingTable() {
+            const bBody = document.getElementById('billing-table-body');
+            bBody.innerHTML = '';
+            const year = document.getElementById('billingYearSelect').value;
+            months.forEach((m, idx) => {
+                const i = idx + 1;
+                const maxFechaMes = window.getLastDateForMonth(year, i);
+                bBody.innerHTML += `
+                <tr id="billing-row-${i}">
+                    <td>${m}</td>
+                    <td><input type="text" class="form-control form-control-sm" id="factura-${i}" autocomplete="off" oninput="window.evaluarMoraFila(${i}); window.actualizarIntermitenciaFechasFacturacion(${i})"></td>
+                    <td><input type="date" class="form-control form-control-sm" id="fechaFactura-${i}" max="${maxFechaMes}" onchange="window.validarFechaNoFutura(this, ${i}, 'La fecha de factura'); window.evaluarMoraFila(${i}); window.actualizarIntermitenciaFechasFacturacion(${i})"></td>
+                    <td><input type="date" class="form-control form-control-sm" id="radicacion-${i}" max="${maxFechaMes}" onchange="window.validarFechaNoFutura(this, ${i}, 'La fecha de radicación'); window.evaluarMoraFila(${i}); window.actualizarIntermitenciaFechasFacturacion(${i})"></td>
+                    <td><input type="number" class="form-control form-control-sm" id="valorFactura-${i}" oninput="window.evaluarMoraFila(${i}); window.actualizarIntermitenciaFechasFacturacion(${i})"></td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-outline-success w-100 fw-bold" id="btnGestionarPagos-${i}" onclick="window.abrirModalPagos(${i})">
+                            <i class="bi bi-cash-stack"></i> Gestionar
+                        </button>
+                    </td>
+                    <td>
+                        <select class="form-select form-select-sm select-estado-default" id="estado-${i}" onchange="window.handleEstadoFacturacionChange(${i})">
+                            <option value="">Seleccionar...</option>
+                            <option value="Creada">Creada</option>
+                            <option value="Radicada">Radicada</option>
+                            <option value="Pago Anticipado">Pago Anticipado</option>
+                            <option value="Pago Parcial">Pago Parcial</option>
+                            <option value="Pagado">Pagado</option>
+                            <option value="Mora" class="fw-bold text-danger">Mora</option>
+                            <option value="Anulado">Anulado</option>
+                        </select>
+                    </td>
+                    <td><input type="date" class="form-control form-control-sm" id="pago-${i}" onchange="window.actualizarIntermitenciaFechasFacturacion(${i})"></td>
+                    <td><input type="text" class="form-control form-control-sm" id="medio-${i}" oninput="window.actualizarIntermitenciaFechasFacturacion(${i})"></td>
+                    <td>
+                        <div class="d-grid gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="btnLimpiarFila-${i}" onclick="window.limpiarFilaFacturacion(${i})"><i class="bi bi-eraser"></i> Limpiar</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary d-none" id="btnVerDetalleAnticipo-${i}" onclick="window.verDetalleAnticipo(${i})"><i class="bi bi-eye"></i> Ver</button>
+                            <button type="button" class="btn btn-sm btn-outline-dark d-none" id="btnVerReciboAnticipo-${i}" onclick="window.verReciboAnticipo(${i})"><i class="bi bi-receipt"></i> Recibo</button>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+            if (typeof window.aplicarPermisosModal === 'function') {
+                window.aplicarPermisosModal();
+            }
+            for (let i = 1; i <= 12; i++) {
+                window.aplicarRestriccionesMesFacturacion(i);
+                window.syncBotonesAnticipoFila(i);
+            }
+        }
+
+        window.cargarDatosFacturacion = function(factData) {
+            const year = document.getElementById('billingYearSelect').value;
+            renderBillingTable();
+
+            if(factData[year]) {
+                for (let i = 1; i <= 12; i++) {
+                    const mData = factData[year][i];
+                    if(mData) {
+                        document.getElementById(`factura-${i}`).value = mData.factura || '';
+                        document.getElementById(`fechaFactura-${i}`).value = mData.fechaFactura || '';
+                        document.getElementById(`radicacion-${i}`).value = mData.fechaRadicacion || '';
+                        document.getElementById(`valorFactura-${i}`).value = mData.valorTotal || '';
+                        document.getElementById(`estado-${i}`).value = mData.estado || '';
+                        document.getElementById(`pago-${i}`).value = mData.fechaPago || '';
+                        document.getElementById(`medio-${i}`).value = mData.medio || '';
+
+                        window.actualizarColorSelect(document.getElementById(`estado-${i}`));
+                        window.evaluarMoraFila(i);
+                        window.aplicarRestriccionesMesFacturacion(i);
+                        window.syncBotonesAnticipoFila(i);
+                        window.actualizarIntermitenciaFechasFacturacion(i);
+                    }
+                }
+            } else {
+                window.checkOverdueInvoices();
+            }
+            for (let i = 1; i <= 12; i++) {
+                window.aplicarRestriccionesMesFacturacion(i);
+                window.syncBotonesAnticipoFila(i);
+                window.actualizarIntermitenciaFechasFacturacion(i);
+            }
+        }
+
+        window.checkOverdueInvoices = function() {
+            window.overdueInvoicesCache = [];
+            let moraCount = 0;
+            const overdueList = document.getElementById('overdue-invoices-list');
+            overdueList.innerHTML = '';
+
+            const diasMora = parseInt(document.getElementById('diasMora').value) || 30;
+
+            for(let i = 1; i <= 12; i++) {
+                const selectElement = document.getElementById(`estado-${i}`);
+                if (!selectElement) continue;
+
+                const estado = selectElement.value;
+                if (estado === 'Mora' || estado === 'Pago Parcial') {
+                    const factura = document.getElementById(`factura-${i}`).value || 'S/N';
+                    const fechaFactura = document.getElementById(`fechaFactura-${i}`)?.value || '';
+                    const radicacion = document.getElementById(`radicacion-${i}`).value;
+                    const valorTotal = parseFloat(document.getElementById(`valorFactura-${i}`)?.value || 0) || 0;
+                    let daysOverdue = 0;
+                    if (radicacion) {
+                        const today = new Date(); today.setHours(0,0,0,0);
+                        const radDate = new Date(radicacion + 'T00:00:00');
+                        radDate.setDate(radDate.getDate() + diasMora);
+                        if(today > radDate) daysOverdue = Math.floor((today - radDate) / (1000 * 60 * 60 * 24));
+                    }
+                    const valorTotalFormato = valorTotal.toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 });
+                    window.overdueInvoicesCache.push({ month: months[i-1], factura, fechaFactura, fechaRadicacion: radicacion, valorTotal, valorTotalFormato, daysOverdue, estado });
+                    moraCount++;
+                    const textBadge = daysOverdue > 0 ? `${daysOverdue} días vencida` : 'Saldo pendiente';
+                    const colorClass = estado === 'Mora' ? 'select-estado-mora' : 'select-estado-parcial';
+
+                    overdueList.innerHTML += `
+                    <li class="list-group-item d-flex justify-content-between align-items-center mb-2 shadow-sm rounded border">
+                        <div>
+                            <span class="d-block mb-1 text-dark">Factura <strong>#${factura}</strong> (${months[i-1]})</span>
+                            <small class="d-block text-muted">Fecha factura: ${fechaFactura || 'Sin fecha'} · Valor: ${valorTotalFormato}</small>
+                            <span class="badge ${colorClass} rounded-pill px-2 py-1">${textBadge}</span>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-dark fw-bold" onclick="window.abrirCarteraModal(${i})">
+                            <i class="bi bi-card-checklist"></i> Seguimiento
+                        </button>
+                    </li>`;
+                }
+            }
+            document.getElementById('facturasMoraCount').innerText = moraCount;
+            document.getElementById('panelFacturasMoraCount').innerText = moraCount;
+            const btnEnviarEmail = document.getElementById('enviarAlertaEmailBtn');
+            if (btnEnviarEmail) btnEnviarEmail.disabled = !tienePermiso('enviarCorreosCartera') || moraCount === 0;
+            if (moraCount === 0) overdueList.innerHTML = '<li class="list-group-item text-muted border-0">No se encontraron facturas pendientes de cartera.</li>';
+        }
+
+        async function cargarMasterKeys() {
+            try {
+                const snap = await getDocs(collection(db, "MasterProjectKeys"));
+                window.masterKeysCache = [];
+                snap.forEach(doc => window.masterKeysCache.push({ id: doc.id, ...doc.data() }));
+                actualizarSelectKeys();
+            } catch (e) { console.error(e); }
+        }
+
+        window.abrirModalKeys = function() {
+            renderKeysTable();
+            new bootstrap.Modal('#modalKeys').show();
+        }
+
+        function renderKeysTable() {
+            const tbody = document.getElementById('bodyKeysTable');
+            tbody.innerHTML = '';
+            window.masterKeysCache.forEach(k => {
+                let asignadoA = null;
+                for (const nit in window.clientesCache) {
+                    const c = window.clientesCache[nit];
+                    if (c.firebaseMasterConfig && c.firebaseMasterConfig.projectId === k.id) {
+                        asignadoA = c.razonSocial;
+                        break;
+                    }
+                }
+                const badge = asignadoA
+                    ? `<span class="badge bg-warning text-dark">En uso: ${asignadoA}</span>`
+                    : `<span class="badge bg-success">Disponible</span>`;
+                const btnDelete = `<button class="btn btn-sm btn-danger" onclick="window.borrarMasterKey('${k.id}')"><i class="bi bi-trash"></i></button>`;
+                tbody.innerHTML += `<tr><td>${k.id}</td><td><small>${k.apiKey}</small></td><td>${badge}</td><td class="text-center">${btnDelete}</td></tr>`;
+            });
+        }
+
+        window.agregarMasterKey = async function() {
+            const pid = document.getElementById('newKeyProjectID').value.trim();
+            const key = document.getElementById('newKeyAPI').value.trim();
+            if(!pid || !key) return alert("Ingrese Project ID y API Key");
+            try {
+                await setDoc(doc(db, "MasterProjectKeys", pid), { apiKey: key });
+                document.getElementById('newKeyProjectID').value = '';
+                document.getElementById('newKeyAPI').value = '';
+                await cargarMasterKeys();
+                renderKeysTable();
+            } catch(e) { alert("Error: " + e.message); }
+        }
+
+        window.borrarMasterKey = async function(id) {
+            if(!confirm("¿Eliminar esta Key?")) return;
+            try {
+                await deleteDoc(doc(db, "MasterProjectKeys", id));
+                await cargarMasterKeys();
+                renderKeysTable();
+            } catch(e) { alert("Error: " + e.message); }
+        }
+
+        function actualizarSelectKeys() {
+            const select = document.getElementById('selectKeyGlobal');
+            select.innerHTML = '<option value="">-- Seleccionar Key Disponible --</option>';
+            window.masterKeysCache.forEach(k => {
+                let asignadoA = null;
+                for (const nit in window.clientesCache) {
+                    const c = window.clientesCache[nit];
+                    if (c.firebaseMasterConfig && c.firebaseMasterConfig.projectId === k.id) {
+                        asignadoA = c.razonSocial;
+                        if (window.clienteEnEdicion && window.clienteEnEdicion.nit === nit) asignadoA = null;
+                        if(asignadoA) break;
+                    }
+                }
+                if (asignadoA) {
+                    const opt = new Option(`${k.id} - En uso (No disponible)`, "");
+                    opt.disabled = true;
+                    select.add(opt);
+                } else {
+                    const label = (window.clienteEnEdicion && window.clienteEnEdicion.firebaseMasterConfig?.projectId === k.id)
+                        ? `${k.id} (Actual)` : `${k.id} (Disponible)`;
+                    const opt = new Option(label, JSON.stringify(k));
+                    if (window.clienteEnEdicion && window.clienteEnEdicion.firebaseMasterConfig?.projectId === k.id) opt.selected = true;
+                    select.add(opt);
+                }
+            });
+        }
+
+        window.aplicarKeySeleccionada = function() {
+            const val = document.getElementById('selectKeyGlobal').value;
+            if(val) {
+                const k = JSON.parse(val);
+                document.getElementById('c_projectId').value = k.id;
+                document.getElementById('c_apiKey').value = k.apiKey;
+            }
+        }
+
+        window.togglePersonalizacion = function() {
+            const val = document.getElementById('reqPersonalizacion').value;
+            const divFields = document.getElementById('personalizacionFields');
+            const cardFact = document.getElementById('cardFacturacionPers');
+            if (val === 'SI') {
+                divFields.style.display = 'block';
+                cardFact.style.display = 'block';
+            } else {
+                divFields.style.display = 'none';
+                cardFact.style.display = 'none';
+            }
+        }
+
+        window.uploadCotizacionFile = async function() {
+            const file = document.getElementById('uploadCotizacion').files[0];
+            const nit = document.getElementById('nit').value;
+            if (!file || !nit) return alert("Seleccione un archivo y asegure el NIT.");
+            const btn = document.querySelector('#uploadCotizacion').nextElementSibling;
+            btn.disabled = true; btn.innerHTML = "Subiendo...";
+            try {
+                const sRef = storageRef(storage, `Membresias/${nit}/cotizaciones/${file.name}`);
+                const snapshot = await uploadBytesResumable(sRef, file);
+                const url = await getDownloadURL(snapshot.ref);
+                const viewBtn = document.getElementById('viewCotizacion');
+                viewBtn.href = url;
+                viewBtn.classList.remove('disabled');
+                viewBtn.dataset.url = url;
+                alert("Cotización subida exitosamente.");
+            } catch(e) { console.error(e); alert("Error al subir archivo"); } finally { btn.disabled = false; btn.innerHTML = "Cargar Archivo"; }
+        }
+
+        window.confirmarCambioEstado = function(select) {
+            const nuevoEstado = select.value;
+            const msj = `¿Está seguro de cambiar el estado a ${nuevoEstado}? Esto afectará el acceso del cliente.`;
+            if(confirm(msj)) {
+                actualizarEstiloSelect(select);
+                window.statusOriginal = nuevoEstado;
+            } else {
+                select.value = window.statusOriginal;
+            }
+        }
+
+        function actualizarEstiloSelect(select) {
+            select.classList.remove('select-status-active', 'select-status-inactive', 'select-status-suspended');
+            if(select.value === 'Activo') select.classList.add('select-status-active');
+            else if(select.value === 'Inactivo') select.classList.add('select-status-inactive');
+            else select.classList.add('select-status-suspended');
+        }
+
+        async function cargarClientes() {
+            try {
+                const snap = await getDocs(collection(db, "Membresias"));
+                window.clientesCache = {};
+                let html = "";
+
+                snap.forEach(d => {
+                    const c = d.data();
+                    c.nit = d.id;
+                    window.clientesCache[d.id] = c;
+
+                    let badgeEstado = '';
+                    const estadoGlobal = c.estadoServicio || "Activo";
+
+                    if (estadoGlobal === "Inactivo") {
+                        badgeEstado = `<span class="badge bg-secondary px-3 py-2">Inactivo</span>`;
+                    } else if (estadoGlobal === "Suspendido") {
+                        badgeEstado = `<span class="badge bg-danger px-3 py-2">Suspendido</span>`;
+                    } else {
+                        let tieneMora = false;
+                        let tieneParcial = false;
+
+                        if(c.facturacion) {
+                            for(const year in c.facturacion) {
+                                if(!c.facturacion[year]) continue;
+                                for(const month in c.facturacion[year]) {
+                                    const fac = c.facturacion[year][month];
+                                    if(!fac) continue;
+                                    if(fac.estado === 'Mora') tieneMora = true;
+                                    if(fac.estado === 'Pago Parcial') tieneParcial = true;
+                                }
+                            }
+                        }
+
+                        if(tieneMora) {
+                            badgeEstado = `<span class="badge select-estado-mora px-3 py-2">En Mora</span>`;
+                        } else if(tieneParcial) {
+                            badgeEstado = `<span class="badge select-estado-parcial px-3 py-2">Pago Parcial</span>`;
+                        } else {
+                            badgeEstado = `<span class="badge select-estado-pagado px-3 py-2">Al Día / Activo</span>`;
+                        }
+                    }
+
+                    const botonCorreoAcceso = tienePermiso('enviarCorreosCliente')
+                        ? `<button class="btn btn-outline-info fw-bold" onclick="window.abrirModalEnviarMail('${d.id}')" data-bs-toggle="tooltip" title="Enviar enlace de acceso"><i class="bi bi-envelope-fill"></i></button>`
+                        : '';
+
+                    html += `<tr>
+                        <td>${c.razonSocial}</td>
+                        <td>${d.id}</td>
+                        <td>${c.ciudad || ""}</td>
+                        <td>${badgeEstado}</td>
+                        <td><span class="badge bg-primary">${c.tipoMembresia || "N/A"}</span></td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-dark fw-bold" onclick="window.abrirPanelCliente('${d.id}')">Ver / Editar</button>
+                                ${botonCorreoAcceso}
+                            </div>
+                        </td>
+                    </tr>`;
+                });
+
+                if(html==="") html = `<tr><td colspan="6" class="text-center">No hay clientes.</td></tr>`;
+                if ($.fn.DataTable.isDataTable('#tablaClientesData')) $('#tablaClientesData').DataTable().clear().destroy();
+                document.getElementById('tabla-clientes-body').innerHTML = html;
+                $('#tablaClientesData').DataTable({
+                    language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json' },
+                    drawCallback: function() { initTooltips(); }
+                });
+                actualizarSelectKeys();
+            } catch(e) { console.error(e); }
+        }
+
+        function renderDocumentItems() {
+            const dList = document.getElementById('document-list');
+            dList.innerHTML = '';
+            documentTypes.forEach(d => {
+                dList.innerHTML += `
+                <div class="col-md-6">
+                    <div class="document-item" id="doc-item-${d.id}">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="document-title">${d.name} <i id="indicator-${d.id}" class="bi bi-check-circle-fill upload-indicator ms-2"></i></span>
+                            <div class="document-actions">
+                                <input type="file" id="upload-${d.id}" class="d-none" onchange="window.handleFileUpload(event, '${d.id}')">
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('upload-${d.id}').click()">Cargar</button>
+                                <a href="#" id="view-${d.id}" class="btn btn-sm btn-outline-info disabled" target="_blank">Ver</a>
+                            </div>
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-6">
+                                <label style="font-size: 0.8em;">Vencimiento</label>
+                                <input type="date" class="form-control form-control-sm" id="vencimiento-${d.id}">
+                            </div>
+                            <div class="col-6">
+                                <label style="font-size: 0.8em;">Estado</label>
+                                <select class="form-select form-select-sm status-check" id="estadoDoc-${d.id}" onchange="window.updateProgressBar()">
+                                    <option value="">Pendiente</option>
+                                    <option value="aprobado">Aprobado</option>
+                                    <option value="no_cumple">No Cumple</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            });
+        }
+
+        window.handleFileUpload = async function(event, docId) {
+            const file = event.target.files[0];
+            const nit = document.getElementById('nit').value;
+            if (!file || !nit) { alert("Asegúrate de haber ingresado el NIT del cliente."); event.target.value = ''; return; }
+            const btn = event.target.nextElementSibling;
+            btn.disabled = true; btn.innerHTML = "Subiendo...";
+            try {
+                const sRef = storageRef(storage, `Membresias/${nit}/documentos/${file.name}`);
+                const snapshot = await uploadBytesResumable(sRef, file);
+                const url = await getDownloadURL(snapshot.ref);
+                const item = document.getElementById(`doc-item-${docId}`);
+                item.dataset.downloadUrl = url;
+                item.dataset.fileName = file.name;
+                document.getElementById(`indicator-${docId}`).style.display = 'inline-block';
+                const viewBtn = document.getElementById(`view-${docId}`);
+                viewBtn.href = url; viewBtn.classList.remove('disabled');
+                alert("Documento cargado.");
+            } catch (error) { console.error(error); alert("Error al subir."); } finally { btn.disabled = false; btn.innerHTML = "Cargar"; }
+        };
+
+        window.updateProgressBar = function() {
+            let approved = 0;
+            documentTypes.forEach(d => { if(document.getElementById(`estadoDoc-${d.id}`).value === 'aprobado') approved++; });
+            const pct = Math.round((approved / documentTypes.length) * 100);
+            const bar = document.getElementById('docProgressBar');
+            bar.style.width = `${pct}%`; bar.innerText = `${pct}% Cumplimiento`;
+            document.getElementById('panelDocPercentage').innerText = `${pct}%`;
+        }
+
+        async function cargarAsesores() {
+            try {
+                const snap = await rtdbGet(rtdbRef(rtdb, 'Asesores'));
+                const select = document.getElementById('asesor');
+                select.innerHTML = '<option value="">Seleccione...</option>';
+                if(snap.exists()) snap.forEach(child => { select.add(new Option(child.val().nombre, child.val().nombre)); });
+            } catch(e) {}
+        }
+
+        document.getElementById('saveAdvisorBtn').addEventListener('click', async () => {
+             const name = document.getElementById('newAdvisorName').value.trim();
+             if(name) { await rtdbPush(rtdbRef(rtdb, 'Asesores'), { nombre: name }); document.getElementById('newAdvisorName').value=''; bootstrap.Modal.getInstance(document.getElementById('advisorModal')).hide(); cargarAsesores(); }
+        });
+
+        window.abrirCarteraModal = function(monthIndex) {
+             if (!tienePermiso('verAlertasCartera')) return;
+             const nit = document.getElementById('nit').value;
+             const factura = document.getElementById(`factura-${monthIndex}`).value;
+             if(!nit) return alert("Guarde el cliente primero");
+             document.getElementById('carteraFacturaNum').innerText = factura || 'S/N';
+             window.currentCartera = { nit, year: document.getElementById('billingYearSelect').value, month: monthIndex };
+             const tbody = document.getElementById('cartera-seguimientos-table-body'); tbody.innerHTML = '';
+             if(window.clienteEnEdicion?.facturacion?.[window.currentCartera.year]?.[monthIndex]?.seguimientos) {
+                 Object.values(window.clienteEnEdicion.facturacion[window.currentCartera.year][monthIndex].seguimientos).forEach(s => tbody.innerHTML += `<tr><td>${s.tipo}</td><td>${s.fecha}</td><td>${s.obs}</td></tr>`);
+             }
+             new bootstrap.Modal('#carteraModal').show();
+        }
+
+        document.getElementById('saveSeguimientoBtn').addEventListener('click', () => {
+             if (!tienePermiso('gestionarPagos')) {
+                 return alert("No tienes permiso para agregar seguimientos.");
+             }
+             const tipo = document.getElementById('seguimientoTipo').value; const obs = document.getElementById('seguimientoObs').value;
+             if(tipo && obs) {
+                 const tbody = document.getElementById('cartera-seguimientos-table-body');
+                 const fecha = new Date().toISOString().split('T')[0];
+                 tbody.innerHTML += `<tr><td>${tipo}</td><td>${fecha}</td><td>${obs}</td></tr>`;
+                 if(!window.clienteEnEdicion.facturacion[window.currentCartera.year][window.currentCartera.month]) window.clienteEnEdicion.facturacion[window.currentCartera.year][window.currentCartera.month] = { seguimientos: {} };
+                 if(!window.clienteEnEdicion.facturacion[window.currentCartera.year][window.currentCartera.month].seguimientos) window.clienteEnEdicion.facturacion[window.currentCartera.year][window.currentCartera.month].seguimientos = {};
+                 window.clienteEnEdicion.facturacion[window.currentCartera.year][window.currentCartera.month].seguimientos[Date.now()] = { tipo, obs, fecha };
+                 document.getElementById('seguimientoTipo').value = ''; document.getElementById('seguimientoObs').value = '';
+                 window.cambiosSinGuardar = true;
+             }
+        });
+
+        document.getElementById('btnNuevoCliente').addEventListener('click', () => {
+            if (!tienePermiso('crearClientes')) {
+                return alert("No tienes permiso para crear clientes.");
+            }
+            window.cambiosSinGuardar = false;
+            window.clienteEnEdicion = null;
+            document.getElementById('membershipForm').reset();
+            document.getElementById('nit').readOnly = false;
+            document.getElementById('tituloModal').innerText = "Formulario de Contratación de Membresías";
+            document.getElementById('reqPersonalizacion').value = 'NO'; window.togglePersonalizacion();
+            document.getElementById('viewCotizacion').classList.add('disabled'); delete document.getElementById('viewCotizacion').dataset.url;
+            document.getElementById('factPersValor').value = ''; document.getElementById('factPersFecha').value = ''; document.getElementById('factPersEstado').value = 'Pendiente';
+
+            document.getElementById('diasMora').value = '30';
+
+            const selStatus = document.getElementById('globalStatus');
+            selStatus.value = "Activo"; window.statusOriginal = "Activo";
+            actualizarEstiloSelect(selStatus);
+
+            renderDocumentItems(); renderBillingTable(); window.updateProgressBar(); window.checkOverdueInvoices(); actualizarSelectKeys(); window.aplicarPermisosModal();
+            new bootstrap.Modal('#modalNuevoCliente').show();
+            setTimeout(initTooltips, 500);
+        });
+
+        window.abrirPanelCliente = function(nit) {
+            window.cambiosSinGuardar = false;
+            const c = window.clientesCache[nit]; if(!c) return;
+            window.clienteEnEdicion = c;
+            const g = id => document.getElementById(id);
+            g('nit').value = nit; g('nit').readOnly = true;
+            ['razonSocial','ciudad','correoElectronico','telefono1','asesor','fecha','fechaDocumento','fechaInicioContrato',
+            'fechaVencimientoContrato','numeroContrato','tipoMembresia','fechaInstalacion','codigoHabilitacion','numeroVehiculos',
+            'sigla','representante','direccion','departamento','telefono2','correoFacturacion','telefonoTesoreria',
+            'nombreEncargadoPagos','valorContratado','descuentos','descuentoMeses','usuariosSistema'].forEach(id => { g(id).value = c[id] || ''; });
+            g('c_projectId').value = c.firebaseMasterConfig?.projectId || ''; g('c_apiKey').value = c.firebaseMasterConfig?.apiKey || '';
+
+            g('diasMora').value = c.diasMora || 30;
+
+            const pers = c.soportePersonalizacion || {};
+            g('reqPersonalizacion').value = pers.requiere || 'NO'; g('detallePersonalizacion').value = pers.detalle || ''; g('estadoCotizacion').value = pers.estadoCotizacion || 'Cotizando'; g('fechaEntregaPers').value = pers.fechaEntrega || '';
+            if(pers.cotizacionUrl) { const btn = g('viewCotizacion'); btn.href = pers.cotizacionUrl; btn.classList.remove('disabled'); btn.dataset.url = pers.cotizacionUrl; }
+            else { g('viewCotizacion').classList.add('disabled'); delete g('viewCotizacion').dataset.url; }
+            window.togglePersonalizacion();
+            const factPers = c.facturacionPersonalizacion || {};
+            g('factPersValor').value = factPers.valor || ''; g('factPersFecha').value = factPers.fecha || ''; g('factPersEstado').value = factPers.estado || 'Pendiente';
+
+            const selStatus = document.getElementById('globalStatus');
+            selStatus.value = c.estadoServicio || "Activo"; window.statusOriginal = selStatus.value;
+            actualizarEstiloSelect(selStatus);
+
+            actualizarSelectKeys(); renderDocumentItems();
+            if(c.documentos) {
+                documentTypes.forEach(d => {
+                    if(c.documentos[d.id]) {
+                        g(`vencimiento-${d.id}`).value = c.documentos[d.id].fechaVencimiento || ''; g(`estadoDoc-${d.id}`).value = c.documentos[d.id].estado || '';
+                        if(c.documentos[d.id].downloadURL) {
+                            const item = g(`doc-item-${d.id}`); item.dataset.downloadUrl = c.documentos[d.id].downloadURL; item.dataset.fileName = c.documentos[d.id].fileName;
+                            g(`indicator-${d.id}`).style.display = 'inline-block'; g(`view-${d.id}`).href = c.documentos[d.id].downloadURL; g(`view-${d.id}`).classList.remove('disabled');
+                        }
+                    }
+                });
+            }
+            window.updateProgressBar();
+            if(c.facturacion) window.cargarDatosFacturacion(c.facturacion);
+            window.aplicarPermisosModal();
+            const prefijo = (window.userRole === "ver") ? "Viendo: " : "Editando: "; g('tituloModal').innerText = prefijo + c.razonSocial;
+            if (window.userRole !== "ver") document.getElementById('nit').readOnly = true;
+            new bootstrap.Modal('#modalNuevoCliente').show();
+
+            setTimeout(() => { window.cambiosSinGuardar = false; initTooltips(); }, 500);
+        };
+
+        document.getElementById('btn-guardar-cliente').addEventListener('click', async () => {
+            if (!puedeEditarAlgoCliente()) {
+                return alert("No tienes permisos para guardar cambios en este cliente.");
+            }
+            const nit = document.getElementById('nit').value; const rS = document.getElementById('razonSocial').value.toUpperCase();
+            if(!nit || !rS) return alert("NIT y Razón Social obligatorios.");
+            const btn = document.getElementById('btn-guardar-cliente'); btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Guardando...'; btn.disabled = true;
+
+            const originalCliente = window.clienteEnEdicion || {};
+
+            let docs = originalCliente.documentos ? JSON.parse(JSON.stringify(originalCliente.documentos)) : {};
+            if (tienePermiso('editarDocumentos')) {
+                documentTypes.forEach(d => {
+                    if(!docs[d.id]) docs[d.id] = {};
+                    docs[d.id].fechaVencimiento = document.getElementById(`vencimiento-${d.id}`).value;
+                    docs[d.id].estado = document.getElementById(`estadoDoc-${d.id}`).value;
+                    const item = document.getElementById(`doc-item-${d.id}`);
+                    if(item.dataset.downloadUrl) {
+                        docs[d.id].downloadURL = item.dataset.downloadUrl;
+                        docs[d.id].fileName = item.dataset.fileName;
+                    }
+                });
+            }
+
+            let fact = originalCliente.facturacion ? JSON.parse(JSON.stringify(originalCliente.facturacion)) : {};
+            const year = document.getElementById('billingYearSelect').value;
+            if(!fact[year]) fact[year] = {};
+            for(let i = 1; i <= 12; i++) {
+                if(!fact[year][i]) fact[year][i] = {};
+                const factLocal = window.clienteEnEdicion?.facturacion?.[year]?.[i] || {};
+                if (factLocal.anticiposGenerados) fact[year][i].anticiposGenerados = factLocal.anticiposGenerados;
+                if (factLocal.anticipoAplicado) fact[year][i].anticipoAplicado = factLocal.anticipoAplicado;
+                if (factLocal.pagoAnticipadoMesActual) fact[year][i].pagoAnticipadoMesActual = factLocal.pagoAnticipadoMesActual;
+
+                if (tienePermiso('editarFacturacionFechaFactura')) {
+                    fact[year][i].factura = document.getElementById(`factura-${i}`).value;
+                    fact[year][i].fechaFactura = document.getElementById(`fechaFactura-${i}`).value;
+                }
+                if (tienePermiso('editarFacturacionFechaRadicacion')) {
+                    fact[year][i].fechaRadicacion = document.getElementById(`radicacion-${i}`).value;
+                }
+                if (tienePermiso('editarFacturacionValor')) {
+                    fact[year][i].valorTotal = document.getElementById(`valorFactura-${i}`).value;
+                }
+                if (tienePermiso('editarFacturacionEstado')) {
+                    fact[year][i].estado = document.getElementById(`estado-${i}`).value;
+                }
+                if (tienePermiso('editarFacturacionFechaPago')) {
+                    fact[year][i].fechaPago = document.getElementById(`pago-${i}`).value;
+                }
+                if (tienePermiso('editarFacturacionMedio')) {
+                    fact[year][i].medio = document.getElementById(`medio-${i}`).value;
+                }
+            }
+
+            const soporteData = {
+                requiere: document.getElementById('reqPersonalizacion').value, detalle: document.getElementById('detallePersonalizacion').value, estadoCotizacion: document.getElementById('estadoCotizacion').value, fechaEntrega: document.getElementById('fechaEntregaPers').value,
+                cotizacionUrl: document.getElementById('viewCotizacion').dataset.url || null
+            };
+            const factPersData = { valor: document.getElementById('factPersValor').value, fecha: document.getElementById('factPersFecha').value, estado: document.getElementById('factPersEstado').value };
+
+            const datosPrincipalesBase = {
+                nit,
+                razonSocial: rS,
+                asesor: document.getElementById('asesor').value,
+                ciudad: document.getElementById('ciudad').value.toUpperCase(),
+                correoElectronico: document.getElementById('correoElectronico').value.toLowerCase(),
+                telefono1: document.getElementById('telefono1').value,
+                firebaseMasterConfig: { projectId: document.getElementById('c_projectId').value, apiKey: document.getElementById('c_apiKey').value },
+                soportePersonalizacion: soporteData,
+                facturacionPersonalizacion: factPersData,
+                estadoServicio: document.getElementById('globalStatus').value,
+                diasMora: document.getElementById('diasMora').value,
+                fecha: document.getElementById('fecha').value,
+                fechaDocumento: document.getElementById('fechaDocumento').value,
+                fechaInicioContrato: document.getElementById('fechaInicioContrato').value,
+                fechaVencimientoContrato: document.getElementById('fechaVencimientoContrato').value,
+                numeroContrato: document.getElementById('numeroContrato').value,
+                tipoMembresia: document.getElementById('tipoMembresia').value,
+                fechaInstalacion: document.getElementById('fechaInstalacion').value,
+                codigoHabilitacion: document.getElementById('codigoHabilitacion').value,
+                numeroVehiculos: document.getElementById('numeroVehiculos').value,
+                sigla: document.getElementById('sigla').value.toUpperCase(),
+                representante: document.getElementById('representante').value.toUpperCase(),
+                direccion: document.getElementById('direccion').value.toUpperCase(),
+                departamento: document.getElementById('departamento').value.toUpperCase(),
+                telefono2: document.getElementById('telefono2').value,
+                correoFacturacion: document.getElementById('correoFacturacion').value.toLowerCase(),
+                telefonoTesoreria: document.getElementById('telefonoTesoreria').value,
+                nombreEncargadoPagos: document.getElementById('nombreEncargadoPagos').value.toUpperCase(),
+                valorContratado: document.getElementById('valorContratado').value,
+                descuentos: document.getElementById('descuentos').value,
+                descuentoMeses: document.getElementById('descuentoMeses').value,
+                usuariosSistema: document.getElementById('usuariosSistema').value
+            };
+
+            const datosMaster = {
+                ...(tienePermiso('editarDatosPrincipales') ? datosPrincipalesBase : originalCliente),
+                nit,
+                razonSocial: tienePermiso('editarDatosPrincipales') ? datosPrincipalesBase.razonSocial : (originalCliente.razonSocial || rS),
+                documentos: docs,
+                facturacion: fact
+            };
+
+            try {
+                await setDoc(doc(db, "Membresias", nit), datosMaster);
+                const pId = datosMaster.firebaseMasterConfig.projectId;
+                const aK = datosMaster.firebaseMasterConfig.apiKey;
+                if(pId && aK) {
+                    const appCli = initializeApp({ apiKey: aK, projectId: pId, databaseURL: `https://${pId}-default-rtdb.firebaseio.com` }, "Cli_" + Date.now());
+
+                    let paquete = {
+                        Nit: nit, IPS: rS, Ciudad: datosMaster.ciudad, Departamento: datosMaster.departamento, Email: datosMaster.correoElectronico,
+                        EstadoServicio: datosMaster.estadoServicio, Sigla: datosMaster.sigla, Representante: datosMaster.representante,
+                        Direccion: datosMaster.direccion, Telefono1: datosMaster.telefono1, Telefono2: datosMaster.telefono2,
+                        NumeroContrato: datosMaster.numeroContrato, TipoMembresia: datosMaster.tipoMembresia, Asesor: datosMaster.asesor,
+                        FechaDocumento: datosMaster.fechaDocumento, FechaInicioContrato: datosMaster.fechaInicioContrato,
+                        FechaVencimientoContrato: datosMaster.fechaVencimientoContrato, CorreoFacturacion: datosMaster.correoFacturacion,
+                        TelefonoTesoreria: datosMaster.telefonoTesoreria, NombreEncargadoPagos: datosMaster.nombreEncargadoPagos,
+                        Descuentos: datosMaster.descuentos, DescuentoMeses: datosMaster.descuentoMeses,
+                        Facturacion: datosMaster.facturacion, Documentos: datosMaster.documentos
+                    };
+
+                    if (soporteData.requiere === 'SI') {
+                        paquete.Personalizacion = { Activo: true, Detalle: soporteData.detalle, EstadoCotizacion: soporteData.estadoCotizacion, FechaEntrega: soporteData.fechaEntrega };
+                    } else { paquete.Personalizacion = { Activo: false }; }
+
+                    await rtdbUpdate(rtdbRef(getDatabase(appCli), 'Parametros/Empresa'), paquete);
+                }
+
+                window.cambiosSinGuardar = false;
+                alert("Cliente guardado exitosamente.");
+                bootstrap.Modal.getInstance(document.getElementById('modalNuevoCliente')).hide();
+                cargarClientes();
+            } catch (e) { alert("Error: " + e.message); console.error(e); } finally { btn.innerHTML = 'Guardar Cliente'; btn.disabled = false; }  });
+
+        document.getElementById('btn-logout').addEventListener('click', async () => { await signOut(auth); window.location.replace("index.html"); });
+    </script>
+</body>
+</html>

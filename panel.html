@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Panel - Staff</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+
+    <style>
+        body { background-color: #f8f9fa; }
+        .badge-rol { font-size: 0.85rem; padding: 0.4em 0.6em; }
+        .perm-group {
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            padding: 14px 16px;
+            background: #fff;
+            margin-bottom: 14px;
+        }
+        .perm-group h6 {
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-dark bg-dark shadow-sm">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">Sistema Máster Ambulancias</span>
+            <div>
+                <a href="clientes.html" class="btn btn-outline-info btn-sm me-2">Ir a Clientes</a>
+                <button id="btn-logout" class="btn btn-outline-light btn-sm">Cerrar Sesión</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4 mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Gestión de Usuarios (Staff)</h2>
+            <button class="btn btn-primary btn-lg fw-bold" id="btnNuevoStaff">
+                + Añadir Usuario
+            </button>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <table id="tablaStaffData" class="table table-hover align-middle w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nombre Completo</th>
+                            <th>Teléfono (ID)</th>
+                            <th>Rol Asignado</th>
+                            <th>Resumen Permisos</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-staff-body">
+                        <tr><td colspan="5" class="text-center text-muted py-3">Cargando usuarios...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalStaff" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content bg-light">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="tituloModalStaff">Añadir Usuario Staff</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <form id="staffForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold">Nombre Completo *</label>
+                                <input type="text" class="form-control" id="staffNombre" required placeholder="Ej: Juan Pérez">
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold">Número de Teléfono *</label>
+                                <input type="tel" class="form-control" id="staffTelefono" required placeholder="+573001234567">
+                                <small class="text-muted">Debe incluir el código de país (ej. +57). Este será su acceso de Login.</small>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Nivel de Permisos (Rol) *</label>
+                            <select class="form-select" id="staffRol" required>
+                                <option value="" disabled selected>Selecciona un rol...</option>
+                                <option value="ver">Solo Ver (Lector)</option>
+                                <option value="editar">Ver y Editar (Editor)</option>
+                                <option value="admin">Control Total (Administrador)</option>
+                            </select>
+                            <small class="text-muted">El rol pone una base general. Abajo puedes personalizar permisos específicos.</small>
+                        </div>
+
+                        <div class="alert alert-info small">
+                            <strong>Tip:</strong> primero selecciona el rol. Luego ajusta manualmente los permisos que quieras activar o quitar.
+                        </div>
+
+                        <div class="perm-group">
+                            <h6><i class="bi bi-window-sidebar me-2"></i>Navegación y acceso</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permVerClientes">
+                                        <label class="form-check-label" for="permVerClientes">Puede entrar a Clientes</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permVerPanelStaff">
+                                        <label class="form-check-label" for="permVerPanelStaff">Puede entrar a Usuarios Staff</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permCrearClientes">
+                                        <label class="form-check-label" for="permCrearClientes">Puede crear clientes</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="perm-group">
+                            <h6><i class="bi bi-person-vcard me-2"></i>Datos principales</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarDatosPrincipales">
+                                        <label class="form-check-label" for="permEditarDatosPrincipales">Puede editar Datos Principales</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarDocumentos">
+                                        <label class="form-check-label" for="permEditarDocumentos">Puede editar Documentos</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="perm-group">
+                            <h6><i class="bi bi-receipt-cutoff me-2"></i>Facturación</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permVerFacturacion">
+                                        <label class="form-check-label" for="permVerFacturacion">Puede ver Facturación</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarFacturacionFechaFactura">
+                                        <label class="form-check-label" for="permEditarFacturacionFechaFactura">Puede editar Fecha Factura</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarFacturacionFechaRadicacion">
+                                        <label class="form-check-label" for="permEditarFacturacionFechaRadicacion">Puede editar Fecha Radicación</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarFacturacionValor">
+                                        <label class="form-check-label" for="permEditarFacturacionValor">Puede editar Valor Factura</label>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarFacturacionEstado">
+                                        <label class="form-check-label" for="permEditarFacturacionEstado">Puede editar Estado</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarFacturacionFechaPago">
+                                        <label class="form-check-label" for="permEditarFacturacionFechaPago">Puede editar Fecha Último Pago</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEditarFacturacionMedio">
+                                        <label class="form-check-label" for="permEditarFacturacionMedio">Puede editar Medio</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permGestionarPagos">
+                                        <label class="form-check-label" for="permGestionarPagos">Puede gestionar pagos / abonos</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="perm-group">
+                            <h6><i class="bi bi-exclamation-triangle me-2"></i>Cartera y correos</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permVerAlertasCartera">
+                                        <label class="form-check-label" for="permVerAlertasCartera">Puede ver Alertas de Cartera</label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEnviarCorreosCliente">
+                                        <label class="form-check-label" for="permEnviarCorreosCliente">Puede enviar correo de acceso al cliente</label>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input perm-check" type="checkbox" id="permEnviarCorreosCartera">
+                                        <label class="form-check-label" for="permEnviarCorreosCartera">Puede enviar correo de cartera</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-success fw-bold px-4" id="btn-guardar-staff">Guardar Usuario</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+    <script type="module">
+        import { firebaseConfig } from './config.js';
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        window.staffCache = {};
+        let telefonoEnEdicion = null;
+
+        const permissionKeys = [
+            'verClientes',
+            'verPanelStaff',
+            'crearClientes',
+            'editarDatosPrincipales',
+            'editarDocumentos',
+            'verFacturacion',
+            'editarFacturacionFechaFactura',
+            'editarFacturacionFechaRadicacion',
+            'editarFacturacionValor',
+            'editarFacturacionEstado',
+            'editarFacturacionFechaPago',
+            'editarFacturacionMedio',
+            'gestionarPagos',
+            'verAlertasCartera',
+            'enviarCorreosCliente',
+            'enviarCorreosCartera'
+        ];
+
+        function getDefaultPermissionsByRole(role) {
+            if (role === 'admin') {
+                return {
+                    verClientes: true,
+                    verPanelStaff: true,
+                    crearClientes: true,
+                    editarDatosPrincipales: true,
+                    editarDocumentos: true,
+                    verFacturacion: true,
+                    editarFacturacionFechaFactura: true,
+                    editarFacturacionFechaRadicacion: true,
+                    editarFacturacionValor: true,
+                    editarFacturacionEstado: true,
+                    editarFacturacionFechaPago: true,
+                    editarFacturacionMedio: true,
+                    gestionarPagos: true,
+                    verAlertasCartera: true,
+                    enviarCorreosCliente: true,
+                    enviarCorreosCartera: true
+                };
+            }
+
+            if (role === 'editar') {
+                return {
+                    verClientes: true,
+                    verPanelStaff: false,
+                    crearClientes: false,
+                    editarDatosPrincipales: true,
+                    editarDocumentos: true,
+                    verFacturacion: true,
+                    editarFacturacionFechaFactura: true,
+                    editarFacturacionFechaRadicacion: true,
+                    editarFacturacionValor: true,
+                    editarFacturacionEstado: true,
+                    editarFacturacionFechaPago: true,
+                    editarFacturacionMedio: true,
+                    gestionarPagos: true,
+                    verAlertasCartera: true,
+                    enviarCorreosCliente: false,
+                    enviarCorreosCartera: false
+                };
+            }
+
+            return {
+                verClientes: true,
+                verPanelStaff: false,
+                crearClientes: false,
+                editarDatosPrincipales: false,
+                editarDocumentos: false,
+                verFacturacion: true,
+                editarFacturacionFechaFactura: false,
+                editarFacturacionFechaRadicacion: false,
+                editarFacturacionValor: false,
+                editarFacturacionEstado: false,
+                editarFacturacionFechaPago: false,
+                editarFacturacionMedio: false,
+                gestionarPagos: false,
+                verAlertasCartera: true,
+                enviarCorreosCliente: false,
+                enviarCorreosCartera: false
+            };
+        }
+
+        function setPermissionCheckboxes(perms = {}) {
+            permissionKeys.forEach(key => {
+                const el = document.getElementById('perm' + key.charAt(0).toUpperCase() + key.slice(1));
+                if (el) el.checked = !!perms[key];
+            });
+        }
+
+        function getPermissionsFromForm() {
+            return {
+                verClientes: document.getElementById('permVerClientes').checked,
+                verPanelStaff: document.getElementById('permVerPanelStaff').checked,
+                crearClientes: document.getElementById('permCrearClientes').checked,
+                editarDatosPrincipales: document.getElementById('permEditarDatosPrincipales').checked,
+                editarDocumentos: document.getElementById('permEditarDocumentos').checked,
+                verFacturacion: document.getElementById('permVerFacturacion').checked,
+                editarFacturacionFechaFactura: document.getElementById('permEditarFacturacionFechaFactura').checked,
+                editarFacturacionFechaRadicacion: document.getElementById('permEditarFacturacionFechaRadicacion').checked,
+                editarFacturacionValor: document.getElementById('permEditarFacturacionValor').checked,
+                editarFacturacionEstado: document.getElementById('permEditarFacturacionEstado').checked,
+                editarFacturacionFechaPago: document.getElementById('permEditarFacturacionFechaPago').checked,
+                editarFacturacionMedio: document.getElementById('permEditarFacturacionMedio').checked,
+                gestionarPagos: document.getElementById('permGestionarPagos').checked,
+                verAlertasCartera: document.getElementById('permVerAlertasCartera').checked,
+                enviarCorreosCliente: document.getElementById('permEnviarCorreosCliente').checked,
+                enviarCorreosCartera: document.getElementById('permEnviarCorreosCartera').checked
+            };
+        }
+
+        function getRoleBadge(rol) {
+            let badgeClass = "bg-secondary";
+            let rolTexto = "Desconocido";
+
+            if (rol === "ver") {
+                badgeClass = "bg-info text-dark";
+                rolTexto = "Solo Ver";
+            }
+            if (rol === "editar") {
+                badgeClass = "bg-warning text-dark";
+                rolTexto = "Ver y Editar";
+            }
+            if (rol === "admin") {
+                badgeClass = "bg-danger";
+                rolTexto = "Control Total";
+            }
+
+            return `<span class="badge ${badgeClass} badge-rol">${rolTexto}</span>`;
+        }
+
+        function resumenPermisos(permisos = {}) {
+            const activos = [];
+
+            if (permisos.verPanelStaff) activos.push('Staff');
+            if (permisos.crearClientes) activos.push('Crear clientes');
+            if (permisos.editarDatosPrincipales) activos.push('Datos principales');
+            if (permisos.editarDocumentos) activos.push('Documentos');
+            if (permisos.verFacturacion) activos.push('Facturación');
+            if (permisos.gestionarPagos) activos.push('Pagos');
+            if (permisos.verAlertasCartera) activos.push('Cartera');
+            if (permisos.enviarCorreosCliente) activos.push('Correo acceso');
+            if (permisos.enviarCorreosCartera) activos.push('Correo cartera');
+
+            if (!activos.length) return '<span class="text-muted">Sin permisos extra</span>';
+
+            return activos.map(item => `<span class="badge bg-light text-dark border me-1 mb-1">${item}</span>`).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) {
+                    window.location.replace("index.html");
+                    return;
+                }
+
+                try {
+                    const staffDoc = await getDoc(doc(db, "Staff", user.phoneNumber));
+                    if (!staffDoc.exists()) {
+                        alert("Acceso denegado.");
+                        await signOut(auth);
+                        window.location.replace("index.html");
+                        return;
+                    }
+
+                    const staffData = staffDoc.data();
+
+                    if (staffData.rol !== 'admin') {
+                        alert("No tienes permisos para ingresar al panel de usuarios.");
+                        window.location.replace("clientes.html");
+                        return;
+                    }
+
+                    cargarStaff();
+                } catch (error) {
+                    console.error("Error validando acceso al panel:", error);
+                    alert("Error validando acceso.");
+                }
+            });
+        });
+
+        async function cargarStaff() {
+            try {
+                const snap = await getDocs(collection(db, "Staff"));
+                window.staffCache = {};
+                let html = "";
+
+                snap.forEach(d => {
+                    const s = d.data();
+                    window.staffCache[d.id] = s;
+
+                    const permisos = s.permisos || getDefaultPermissionsByRole(s.rol);
+
+                    html += `
+                    <tr>
+                        <td class="fw-bold">${s.nombre || ''}</td>
+                        <td>${d.id}</td>
+                        <td>${getRoleBadge(s.rol)}</td>
+                        <td>${resumenPermisos(permisos)}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary fw-bold me-1" onclick="window.abrirModalStaff('${d.id}')">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger fw-bold" onclick="window.eliminarStaff('${d.id}')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>`;
+                });
+
+                if (html === "") {
+                    html = `<tr><td colspan="5" class="text-center py-4 text-muted">No hay usuarios registrados.</td></tr>`;
+                }
+
+                if ($.fn.DataTable.isDataTable('#tablaStaffData')) {
+                    $('#tablaStaffData').DataTable().clear().destroy();
+                }
+
+                document.getElementById('tabla-staff-body').innerHTML = html;
+                $('#tablaStaffData').DataTable({
+                    language: {
+                        url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
+                    }
+                });
+
+            } catch(e) {
+                console.error("Error al cargar staff:", e);
+            }
+        }
+
+        function limpiarFormularioStaff() {
+            telefonoEnEdicion = null;
+            document.getElementById('staffForm').reset();
+            document.getElementById('staffTelefono').readOnly = false;
+            document.getElementById('tituloModalStaff').innerText = "Añadir Usuario Staff";
+            setPermissionCheckboxes(getDefaultPermissionsByRole('ver'));
+        }
+
+        document.getElementById('btnNuevoStaff').addEventListener('click', () => {
+            limpiarFormularioStaff();
+            new bootstrap.Modal('#modalStaff').show();
+        });
+
+        document.getElementById('staffRol').addEventListener('change', function () {
+            if (telefonoEnEdicion) return;
+            const defaults = getDefaultPermissionsByRole(this.value);
+            setPermissionCheckboxes(defaults);
+        });
+
+        window.abrirModalStaff = function(telefonoId) {
+            const s = window.staffCache[telefonoId];
+            if (!s) return;
+
+            telefonoEnEdicion = telefonoId;
+
+            document.getElementById('staffNombre').value = s.nombre || '';
+            document.getElementById('staffTelefono').value = telefonoId;
+            document.getElementById('staffTelefono').readOnly = true;
+            document.getElementById('staffRol').value = s.rol || '';
+
+            const permisos = s.permisos || getDefaultPermissionsByRole(s.rol);
+            setPermissionCheckboxes(permisos);
+
+            document.getElementById('tituloModalStaff').innerText = "Editar Usuario Staff";
+            new bootstrap.Modal('#modalStaff').show();
+        };
+
+        document.getElementById('btn-guardar-staff').addEventListener('click', async () => {
+            const nombre = document.getElementById('staffNombre').value.trim();
+            const telefono = document.getElementById('staffTelefono').value.trim();
+            const rol = document.getElementById('staffRol').value;
+            const permisos = getPermissionsFromForm();
+
+            if (!nombre || !telefono || !rol) {
+                return alert("Por favor, completa todos los campos.");
+            }
+
+            if (!telefono.startsWith("+")) {
+                return alert("El número de teléfono debe incluir el código de país. Ej: +57");
+            }
+
+            const btn = document.getElementById('btn-guardar-staff');
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Guardando...';
+            btn.disabled = true;
+
+            const datosStaff = {
+                nombre: nombre,
+                telefono: telefono,
+                rol: rol,
+                permisos: permisos,
+                fechaRegistro: new Date().toISOString()
+            };
+
+            try {
+                await setDoc(doc(db, "Staff", telefono), datosStaff);
+                alert("Usuario guardado exitosamente.");
+                bootstrap.Modal.getInstance(document.getElementById('modalStaff')).hide();
+                cargarStaff();
+            } catch (e) {
+                alert("Error al guardar usuario: " + e.message);
+            } finally {
+                btn.innerHTML = 'Guardar Usuario';
+                btn.disabled = false;
+            }
+        });
+
+        window.eliminarStaff = async function(telefonoId) {
+            if (confirm(`¿Estás seguro de que deseas eliminar el acceso a ${telefonoId}?`)) {
+                try {
+                    await deleteDoc(doc(db, "Staff", telefonoId));
+                    alert("Usuario eliminado correctamente.");
+                    cargarStaff();
+                } catch(e) {
+                    alert("Error al eliminar: " + e.message);
+                }
+            }
+        };
+
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            await signOut(auth);
+            window.location.replace("index.html");
+        });
+    </script>
+</body>
+</html>
